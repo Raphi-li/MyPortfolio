@@ -8,30 +8,64 @@ import LineWaves from './LineWaves';
 import { translations } from '../translations';
 import { useLanguage } from '../context/LanguageContext';
 
+type Theme = 'light' | 'dark';
+
+// The site follows the system colour scheme. Only the toggle stores a choice, and only while it differs from the
+// system. Keep the key and the rule in sync with the inline script in index.html (it sets the class before paint).
+const THEME_OVERRIDE_KEY = 'theme-override';
+const SYSTEM_DARK = '(prefers-color-scheme: dark)';
+
+function readThemeOverride(): Theme | null {
+  try {
+    const stored = localStorage.getItem(THEME_OVERRIDE_KEY);
+    return stored === 'dark' || stored === 'light' ? stored : null;
+  } catch {
+    return null; // storage blocked (private mode): follow the system
+  }
+}
+
+function storeThemeOverride(theme: Theme | null) {
+  try {
+    if (theme) localStorage.setItem(THEME_OVERRIDE_KEY, theme);
+    else localStorage.removeItem(THEME_OVERRIDE_KEY);
+  } catch {
+    /* the choice then only lasts until the page is left */
+  }
+}
+
 export function Layout() {
   const { lang, setLang } = useLanguage();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [isDark, setIsDark] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('theme') === 'dark' ||
-        (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    }
-    return false;
-  });
+  const [themeOverride, setThemeOverride] = useState<Theme | null>(readThemeOverride);
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia(SYSTEM_DARK).matches);
+  const isDark = themeOverride ? themeOverride === 'dark' : systemDark;
   const location = useLocation();
 
   useEffect(() => {
-    if (isDark) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
+    // Earlier versions wrote the theme on every visit, which pinned returning visitors to it.
+    try {
+      localStorage.removeItem('theme');
+    } catch {
+      /* nothing to clean up */
     }
+    const query = window.matchMedia(SYSTEM_DARK);
+    const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
   }, [isDark]);
 
-  const toggleTheme = () => setIsDark(!isDark);
+  const toggleTheme = () => {
+    const next: Theme = isDark ? 'light' : 'dark';
+    // Back on what the system has: drop the override, the site follows the system again.
+    const override = (next === 'dark') === systemDark ? null : next;
+    setThemeOverride(override);
+    storeThemeOverride(override);
+  };
   const toggleLang = () => setLang(lang === 'de' ? 'en' : 'de');
   const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
   const t = translations[lang];
