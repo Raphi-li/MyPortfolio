@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Raphaël Seiler — Portfolio</title>
+    <script>
+      // Colour scheme before first paint (no light flash). Same rule and key as components/Layout.tsx:
+      // the system setting, unless the toggle stored an override.
+      (function () {
+        var override = null;
+        try { override = localStorage.getItem('theme-override'); } catch (e) {}
+        var dark = override === 'dark' || (override !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.classList.add('dark');
+      })();
+    </script>
     <link rel="icon" href="src/assets/shared/RS_Logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

@@ -6,7 +6,7 @@
     },
     "playwright": {
       "command": "npx",
-      "args": ["-y", "@playwright/mcp@0.0.84", "--output-dir", ".work/playwright"]
+      "args": ["-y", "@playwright/mcp@0.0.84", "--headless", "--output-dir", ".work/playwright"]
     }
   }
 }

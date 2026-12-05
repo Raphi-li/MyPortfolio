@@ -55,6 +55,11 @@ export function Accessibility() {
       supported: reducedMotion,
     },
     {
+      feature: t.accessibility.pauseAnimation,
+      description: t.accessibility.pauseAnimationDesc,
+      supported: true,
+    },
+    {
       feature: t.accessibility.highContrast,
       description: t.accessibility.highContrastDesc,
       supported: highContrast,
@@ -154,6 +159,21 @@ export function Accessibility() {
               </motion.div>
             ))}
           </div>
+        </motion.section>
+
+        {/* Known limitation */}
+        <motion.section
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.3 }}
+          className="mb-16"
+        >
+          <h2 className="text-2xl font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-4">
+            {t.accessibility.knownLimitation}
+          </h2>
+          <p className="text-[#5e5e63] dark:text-[#b8b8b8] font-light leading-relaxed">
+            {t.accessibility.knownLimitationDesc}
+          </p>
         </motion.section>
 
         {/* Contact Section */}
