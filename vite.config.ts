@@ -27,6 +27,13 @@ export default defineConfig({
           'vendor-react': ['react', 'react-dom', 'react-router'],
           'vendor-motion': ['motion', 'framer-motion'],
           'vendor-ogl': ['ogl'],
+          // Only reached through the dynamic import() of the 3D character (components/character/runtime.ts),
+          // so it is not part of the initial load.
+          'vendor-three': [
+            'three',
+            'three/addons/loaders/GLTFLoader.js',
+            'three/addons/environments/RoomEnvironment.js',
+          ],
         },
       },
     },

@@ -1,20 +1,19 @@
-import { useState } from "react";
-import { motion } from "motion/react";
+import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { Link, useNavigate } from "react-router";
 import { AboutMe } from "../components/AboutMe";
 import { WatchGrid } from "../components/WatchGrid";
 import { translations } from "../translations";
 import { useLanguage } from "../context/LanguageContext";
 import ClickSpark from "../components/ClickSpark";
-import { useEffect } from "react";
 import { ArrowRight, ArrowUpRight, Medal, Star } from "lucide-react";
 import { allAwards } from "../../content/projects";
-import imgDefault from "../../assets/home/Raphi_Mii_4K.webp";
-import imgHover from "../../assets/home/Raphi_Mii_4K_pose.webp";
+import { CharacterStage } from "../components/character/CharacterStage";
+import characterStill from "../../assets/home/Raphi_Mii_4K.webp";
 
 export function Home() {
-  const [isHovering, setIsHovering] = useState(false);
   const { lang } = useLanguage();
+  const reduceMotion = useReducedMotion();
   const [isDark, setIsDark] = useState(false);
   const navigate = useNavigate();
 
@@ -31,7 +30,24 @@ export function Home() {
   const t = translations[lang];
 
 
+  // Entrance motion of the hero text; skipped when the visitor prefers reduced motion.
+  const enter = (y: number) => (reduceMotion ? false : { opacity: 0, y });
+
   return (
+    <>
+    {/* 3D character: a decorative layer (pointer-events none, aria-hidden) plus its pause button. First in the page so
+        that the button comes early in the focus order. A sibling of ClickSpark (which swaps its wrapper below 768 px
+        and would remount it), and a direct part of <main> on purpose: the stage covers <main> (the nearest positioned
+        ancestor) and sticks to the bottom window edge until the end of <main> – the footer's upper edge – pushes it
+        up. z-30 puts it above all page content; the nav (z-50), the mobile menu (z-[55]) and the footer (z-[20]) stay
+        above it, and it fades with the page transition. Nothing between here and <main> may be positioned, transformed
+        or clip its overflow. */}
+    <CharacterStage
+      fallbackSrc={characterStill}
+      className="z-30"
+      pauseLabel={t.home.characterPause}
+      playLabel={t.home.characterPlay}
+    />
     <ClickSpark
       sparkColor={isDark ? '#ffffff' : '#000000'}
       sparkSize={19}
@@ -41,83 +57,68 @@ export function Home() {
       disableOnMobile
     >
       <div className="w-full">
-        {/* Hero Section - Apple Product Page Style */}
-        <section className="relative min-h-screen flex flex-col items-center justify-center pt-32 pb-20 overflow-hidden">
-          {/* Main Headline */}
-          <motion.h1
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.1 }}
-            className="text-5xl md:text-7xl lg:text-8xl font-semibold tracking-tight text-center mb-4 leading-[1.05]"
-          >
-            <span className="text-[#5e5e63] dark:text-[#b8b8b8] text-4xl md:text-6xl lg:text-7xl">
-              {t.home.hello}
-            </span>
-            <br />
-            <span className="text-[#1d1d1f] dark:text-[#f5f5f7]">
-              {t.home.name}
-            </span>
-          </motion.h1>
+        {/* Hero: text centred inside the left column (desktop) or over the full width, top-aligned (below lg); the
+            right side / the bottom of the first screen stays free for the character.
+            Height = first viewport minus the fixed nav (main has pt-14). */}
+        <section className="relative flex items-start lg:items-center min-h-[calc(100svh-3.5rem)] pt-10 pb-16 lg:py-16">
+          <div className="w-full max-w-[90rem] mx-auto px-8 lg:px-0">
+            <div className="flex flex-col items-center text-center lg:ml-[12.5%] lg:w-[44.444%]">
+              {/* Main Headline */}
+              <motion.h1
+                initial={enter(30)}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, delay: 0.1 }}
+                className="text-5xl md:text-7xl lg:text-8xl font-semibold tracking-tight leading-[1.05] mb-4 lg:mb-6"
+              >
+                <span className="block text-[#5e5e63] dark:text-[#b8b8b8] text-4xl md:text-6xl lg:text-7xl leading-[1.05]">
+                  {t.home.hello}
+                </span>
+                <span className="block text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  {t.home.name}
+                </span>
+              </motion.h1>
 
-          {/* Subheadline */}
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.3 }}
-            className="text-xl md:text-2xl text-[#5e5e63] dark:text-[#b8b8b8] max-w-2xl text-center font-light mb-12 px-6"
-          >
-            {t.home.description}
-          </motion.p>
+              {/* Subheadline */}
+              <motion.p
+                initial={enter(20)}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.7, delay: 0.3 }}
+                className="text-xl md:text-2xl text-[#5e5e63] dark:text-[#b8b8b8] max-w-2xl font-light mb-6 lg:mb-12"
+              >
+                {t.home.description}
+              </motion.p>
 
-          {/* CTA Links */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.4 }}
-            className="flex items-center gap-6 mb-16"
-          >
-            <button
-              onClick={() => navigate('/projects')}
-              className="px-6 py-3 bg-[#1d1d1f] dark:bg-[#f5f5f7] text-white dark:text-[#1d1d1f] rounded-full text-sm font-medium hover:bg-[#333336] dark:hover:bg-[#e5e5ea] transition-all focus:outline-none focus:ring-2 focus:ring-[#0066cc] focus:ring-offset-2"
-            >
-              {t.home.viewProjectsButton}
-            </button>
-            <button
-              onClick={() => navigate('/contact')}
-              className="px-6 py-3 text-[#0066cc] hover:text-[#0055aa] dark:text-[#4da6ff] dark:hover:text-[#66b3ff] rounded-full text-sm font-medium transition-colors flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-[#0066cc] focus:ring-offset-2"
-            >
-              {t.home.getInTouchButton}
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M5 12h14"/>
-                <path d="M12 5l7 7-7 7"/>
-              </svg>
-            </button>
-          </motion.div>
+              {/* Text alternative for the decorative character layer (CharacterStage is aria-hidden) */}
+              <p className="sr-only">{t.home.characterAlt}</p>
 
-          {/* Hero Image */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, filter: "blur(10px)" }}
-            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-            transition={{ duration: 1, delay: 0.3 }}
-            className="w-full max-w-4xl relative"
-          >
-            <div
-              className="aspect-[4/5] md:aspect-square rounded-[2.5rem] overflow-hidden bg-transparent relative select-none mx-auto"
-              onMouseEnter={() => setIsHovering(true)}
-              onMouseLeave={() => setIsHovering(false)}
-            >
-              <img
-                src={imgDefault}
-                alt="Raphi Mii"
-                className={`absolute inset-0 w-full h-full object-contain object-center transition-opacity duration-300 ${isHovering ? "opacity-0" : "opacity-100"}`}
-              />
-              <img
-                src={imgHover}
-                alt="Raphi Mii Pose"
-                className={`absolute inset-0 w-full h-full object-contain object-center transition-opacity duration-300 ${isHovering ? "opacity-100" : "opacity-0"}`}
-              />
+              {/* CTA Links */}
+              <motion.div
+                initial={enter(20)}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.4 }}
+                className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2"
+              >
+                {/* data-character-target: the character points at this button from time to time */}
+                <button
+                  data-character-target
+                  onClick={() => navigate('/projects')}
+                  className="px-6 py-3 bg-[#1d1d1f] dark:bg-[#f5f5f7] text-white dark:text-[#1d1d1f] rounded-full text-sm font-medium hover:bg-[#333336] dark:hover:bg-[#e5e5ea] transition-all focus:outline-none focus:ring-2 focus:ring-[#0066cc] focus:ring-offset-2"
+                >
+                  {t.home.viewProjectsButton}
+                </button>
+                <button
+                  onClick={() => navigate('/contact')}
+                  className="px-6 py-3 text-[#0066cc] hover:text-[#0055aa] dark:text-[#4da6ff] dark:hover:text-[#66b3ff] rounded-full text-sm font-medium transition-colors flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-[#0066cc] focus:ring-offset-2"
+                >
+                  {t.home.getInTouchButton}
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M5 12h14"/>
+                    <path d="M12 5l7 7-7 7"/>
+                  </svg>
+                </button>
+              </motion.div>
             </div>
-          </motion.div>
+          </div>
         </section>
 
         {/* Featured Projects - Apple Watch style app grid */}
@@ -230,5 +231,7 @@ export function Home() {
 
       </div>
     </ClickSpark>
+
+    </>
   );
 }
