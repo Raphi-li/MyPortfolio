@@ -25,8 +25,18 @@
   </head>
 
   <!-- The page colour is the body's (theme.css). Its fade on a theme change is the one the page root had while it
-       painted the colour: 0.5 s, like the text colours (components/Layout.tsx). -->
-  <body style="height: 100%; margin: 0; padding: 0; transition: background-color 0.5s cubic-bezier(0.4, 0, 0.2, 1);">
+       painted the colour: 0.5 s, like the text colours (components/Layout.tsx).
+       Normally the body's colour is handed on to the canvas, the body's box paints nothing, and the background glow
+       of the home page (a fixed layer at z-index -1, onepager/ScrollGlow) lies on that canvas. But as soon as anything
+       gives <html> a background of its own (dark-mode browser extensions and user styles do), the body paints the
+       page colour in its own box. Two declarations keep the page the same in that case:
+       · min-height, not height: the body is as high as the whole page. With a body exactly one window high the
+         first screen was the page colour and everything below it the foreign colour, with a hard edge where the
+         hero ends.
+       · isolation: isolate: the body is the stacking context of the page, so the z -1 glow is painted above the
+         body's own background (and still below all content) instead of being covered by it. Everything on the page
+         is inside the body, so the order of the layers (Layout.tsx) is the same as without it. -->
+  <body style="min-height: 100%; margin: 0; padding: 0; isolation: isolate; transition: background-color 0.5s cubic-bezier(0.4, 0, 0.2, 1);">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

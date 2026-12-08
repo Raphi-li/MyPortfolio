@@ -1,6 +1,7 @@
 // The page-side half of the 3D character. The page only imports `CharacterStage` and must not depend on anything
 // else in this folder – except pause.ts, the pause choice that the button here sets and that the page's other endless
-// animation (onepager/ScrollGlow) reads.
+// animation (onepager/ScrollGlow) reads, and `mobileHeadroomCss()` of choreography.ts, with which the hero text keeps
+// clear of the resting character on phones.
 //
 // three.js, the model and the choreography runner are loaded with a dynamic import() after mount; this file and
 // choreography.ts are all that reaches the initial bundle.
@@ -42,7 +43,7 @@ const samePage = (a: PageState, b: PageState) =>
 /** Where the still stands: the character's place for `page`, drawn without the engine. */
 function stillPlacementFor(layout: StageLayout, page: PageState): Placement {
   const at = spotPlacement(layout, page);
-  // The sink keeps the head below the Contact block.
+  // The sink keeps the head below the Contact block (desktop, at the Contact place).
   return sinksInPlace(layout, page) ? { ...at, feetY: at.feetY + blockSink(layout, page, at) } : at;
 }
 
@@ -65,11 +66,12 @@ const intersects = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a
  * The box is 100svh high: with 100lvh / 100vh it would be taller than a phone's window while the browser toolbar
  * is showing and, being held inside its container at the top of the page, would hang out below the window edge.
  *
- * The page tells the character where to stand with data attributes only (choreography.contact). Desktop: when the
+ * The page tells the character where to stand with a data attribute only (choreography.contact). Desktop: when the
  * footer is reached (the end of the container comes into the window) it walks to the Contact place, under the block
- * `[data-character-contact]`. Phones: it comes up in its corner while that block is in the window and ducks while
- * `[data-character-duck]` is where it would stand; the button is fixed in the top right window corner. It never
- * stands in front of the Contact block.
+ * `[data-character-contact]`, and never stands in front of that block there. Phones (below `choreography.breakpoint`):
+ * no place but the resting one – after the walk-in it stays in its corner, cropped below the hands, in every section
+ * and at every scroll position; page content passes behind it (it takes no pointer events, and it disappears while
+ * the control with keyboard focus is behind it). The button is fixed in the top right window corner there.
  */
 export function CharacterStage({ fallbackSrc, className = "", pauseLabel, playLabel }: CharacterStageProps) {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -177,10 +179,9 @@ export function CharacterStage({ fallbackSrc, className = "", pauseLabel, playLa
     placementRef.current = () => null;
 
     // --- where the page wants the character ---------------------------------------------------------------------------
-    let contactInView = false;
     /**
-     * Read the page: footer reached (desktop)? Contact block at least half in the window (phones)? Where is the
-     * block? Is a marked element (hobby pile) where the character would stand (phones)?
+     * Read the page. Desktop: footer reached? Where is the Contact block? Phones: nothing to read – the character
+     * stays at its resting place.
      */
     const readPage = (): PageState => {
       const width = stage.clientWidth;
@@ -188,6 +189,7 @@ export function CharacterStage({ fallbackSrc, className = "", pauseLabel, playLa
       if (width === 0 || height === 0) return pageRef.current;
       const c = choreography.contact;
       const layout = stageLayout(width, height);
+      if (!layout.desktop) return AT_REST;
       const origin = stage.getBoundingClientRect();
       const windowBottom = window.innerHeight;
       const block = document.querySelector(c.selector)?.getBoundingClientRect();
@@ -200,46 +202,18 @@ export function CharacterStage({ fallbackSrc, className = "", pauseLabel, playLa
       const near = (from: number, to: number, bottom: number) =>
         blockThere && block.top < bottom && block.left < origin.left + to && block.right > origin.left + from;
 
-      if (layout.desktop) {
-        // The footer is reached when the end of the container (<main>'s lower edge = the footer's upper edge)
-        // is inside the window: from then on the browser pushes the sticky stage up.
-        const container = stage.parentElement?.getBoundingClientRect();
-        const footerPx = container ? windowBottom - container.bottom : 0;
-        contactInView = false;
-        const reach = choreography.cover.reach * layout.rest.height;
-        const contactAt = spotPlacement(layout, { spot: "contact", contactX, contactFloor: null }).x;
-        const blockNear = near(contactAt - reach, layout.rest.x + reach, Math.min(origin.bottom, windowBottom));
-        return {
-          spot: footerPx >= c.desktop.footerPx ? "contact" : "rest",
-          contactX,
-          contactFloor: blockNear ? floor : null,
-        };
-      }
-
-      // Phones: up while the block is in the window; ducked while a marked element overlaps the box it would stand in.
-      if (blockThere) {
-        const visible = Math.min(block.bottom, windowBottom) - Math.max(block.top, 0);
-        const share = c.mobile.visibleShare;
-        contactInView = visible / block.height >= (contactInView ? share.leave : share.enter);
-      } else {
-        contactInView = false;
-      }
-      const spot: PageState["spot"] = contactInView ? "contact" : "rest";
-      const p = spotPlacement(layout, { spot, contactX, contactFloor: null });
-      const reach = choreography.cover.reach * p.height;
-      const bottom = Math.min(origin.bottom, windowBottom);
-      const standing: PageState = { spot, contactX, contactFloor: near(p.x - reach, p.x + reach, bottom) ? floor : null };
-      const box: Box = {
-        left: origin.left + p.x - reach,
-        right: origin.left + p.x + reach,
-        top: origin.top + p.feetY - p.height - c.duck.marginPx,
-        bottom,
+      // The footer is reached when the end of the container (<main>'s lower edge = the footer's upper edge)
+      // is inside the window: from then on the browser pushes the sticky stage up.
+      const container = stage.parentElement?.getBoundingClientRect();
+      const footerPx = container ? windowBottom - container.bottom : 0;
+      const reach = choreography.cover.reach * layout.rest.height;
+      const contactAt = spotPlacement(layout, { spot: "contact", contactX, contactFloor: null }).x;
+      const blockNear = near(contactAt - reach, layout.rest.x + reach, Math.min(origin.bottom, windowBottom));
+      return {
+        spot: footerPx >= c.desktop.footerPx ? "contact" : "rest",
+        contactX,
+        contactFloor: blockNear ? floor : null,
       };
-      for (const element of document.querySelectorAll(c.duck.selector)) {
-        const pile = element.getBoundingClientRect();
-        if (pile.width > 0 && pile.height > 0 && intersects(pile, box)) return { ...standing, spot: "duck" };
-      }
-      return standing;
     };
     /** The engine side reads the ref; React only needs the page for the still (no re-render per scroll step). */
     let stillShown = false;
@@ -353,7 +327,7 @@ export function CharacterStage({ fallbackSrc, className = "", pauseLabel, playLa
 
     const resizeObserver = new ResizeObserver(onResize);
     resizeObserver.observe(stage);
-    // The container is as high as the page content: when that grows or shrinks, the marked elements have moved.
+    // The container is as high as the page content: when that grows or shrinks, the Contact block has moved.
     const pageObserver = new ResizeObserver(schedulePage);
     if (stage.parentElement) pageObserver.observe(stage.parentElement);
     const themeObserver = new MutationObserver(applyTheme);

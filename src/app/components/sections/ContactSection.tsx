@@ -1,6 +1,7 @@
 // Contact (Raphi's frame 70:495 / D7 / M7). From `lg` up: message window (466 × 620) on the left, the plain block
 // with name, links and university (362 px) on the right; the free space under the block belongs to the 3D character.
-// Below `lg`: block, 170 px of free space for the character, message window.
+// Below `lg`: block, 170 px of free space, message window. (The space was drawn for the character coming up beside
+// the block; since 2026-12-08 it stays at its resting place on phones, so the space is only a distance now.)
 // Outer spacing and heading style come from Section / SectionHeading.
 import { Instagram, Linkedin } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -27,7 +28,7 @@ export function ContactSection() {
 
       {/* The block comes first in the page (phones show it first); from `lg` up it sits in the right column. */}
       <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[466px_362px] lg:items-start lg:justify-between lg:gap-0">
-        {/* The 3D character stands under this block while it is in view (contracts: data-character-contact) */}
+        {/* From `lg` up the 3D character stands under this block at the page end (contracts: data-character-contact) */}
         <div data-character-contact className="mx-auto w-full max-w-[362px] lg:col-start-2 lg:row-start-1 lg:mx-0">
           <div className="text-center">
             <h3 className="text-[#1d1d1f] dark:text-[#f5f5f7]">Raphaël Seiler</h3>

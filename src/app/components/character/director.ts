@@ -1,9 +1,9 @@
 // Runs the character's performance on an engine: walk in -> turn to the viewer and step closer -> wave -> rest,
-// with an occasional wave or point; and it takes the character to the place the page asks for (the resting place,
-// the Contact place, ducked on phones). It only uses the engine's public API and keeps time on the engine's clock,
-// so it pauses with the engine and can be stepped deterministically in the verification harness. It knows nothing
-// about the DOM: what depends on the page (scrolling, where the point target is, which place is wanted) comes in
-// through callbacks and `setPage()`. All numbers come from choreography.ts.
+// with an occasional wave or point; and it takes the character to the place the page asks for (the resting place
+// and, on desktop, the Contact place; on phones it stays at rest). It only uses the engine's public API and keeps
+// time on the engine's clock, so it pauses with the engine and can be stepped deterministically in the verification
+// harness. It knows nothing about the DOM: what depends on the page (scrolling, where the point target is, which
+// place is wanted) comes in through callbacks and `setPage()`. All numbers come from choreography.ts.
 import { blockSink, choreography, spotPlacement, stageLayout } from "./choreography";
 import type { Choreography, PageState, StageLayout } from "./choreography";
 import type { CharacterEngine, GestureName, Placement } from "./types";
@@ -86,14 +86,18 @@ export function createDirector(engine: CharacterEngine, options: DirectorOptions
   /** A move without a walk (`contact.slide`) runs until this engine time. */
   let slideUntil = -Infinity;
 
-  // The sink: the head stays below the Contact block, so the character is drawn lower than its place while the
-  // block reaches further down, and follows it while the page scrolls. `sinkShare`: how much of it applies –
-  // desktop: 1 at the Contact place, 0 at the resting place, in between along the walk (with `clearAtRest`: 1
-  // everywhere); phones: 1 wherever it stands; 0 during the entrance, growing while it steps closer.
+  // The sink (desktop only): the head stays below the Contact block, so the character is drawn lower than its place
+  // while the block reaches further down, and follows it while the page scrolls. `sinkShare`: how much of it applies
+  // – 1 at the Contact place, 0 at the resting place, in between along the walk (with `clearAtRest`: 1 everywhere);
+  // 0 during the entrance, growing while it steps closer. Phones: never – the character stays at its resting place.
   let sink = 0;
   let sinkShare = 0;
   const sinkTarget = () => {
-    const everywhere = !layout.desktop || config.contact.desktop.clearAtRest;
+    if (!layout.desktop) {
+      sinkShare = 0;
+      return 0;
+    }
+    const everywhere = config.contact.desktop.clearAtRest;
     if (phase === "enter") sinkShare = 0; // the entrance walks on the floor
     else if (phase === "arrive") {
       // ... and sinks in while it steps closer (the size tells how far that is).
@@ -107,10 +111,9 @@ export function createDirector(engine: CharacterEngine, options: DirectorOptions
       sinkShare = goalIsContact ? walk.fromShare + (1 - walk.fromShare) * done : walk.fromShare * (1 - done);
     } else sinkShare = goalIsContact ? 1 : 0;
     if (sinkShare === 0) return 0;
-    // Measured from where the character is on its way (everywhere), or from the Contact place (desktop default).
+    // Measured from where the character is on its way (everywhere), or from the Contact place (the default).
     let at: Placement;
-    if (!layout.desktop) at = goal;
-    else if (everywhere) {
+    if (everywhere) {
       const now = engine.getPlacement();
       at = { ...now, feetY: now.feetY - sink, height: goal.height };
     } else at = spotPlacement(layout, { ...page, spot: "contact" }, config);
@@ -181,7 +184,8 @@ export function createDirector(engine: CharacterEngine, options: DirectorOptions
       onSlowing: () => {
         if (disposed || phase !== "enter") return;
         phase = "arrive";
-        // Same x, but the page may want it higher or lower by now (phones): step closer into that place directly.
+        // Same x, but the page may want it lower by now (a Contact place on the resting line): step closer into
+        // that place directly.
         const now = wanted();
         if (Math.abs(now.x - goal.x) < 0.5) setGoal(now);
         const end = goal;
@@ -196,7 +200,7 @@ export function createDirector(engine: CharacterEngine, options: DirectorOptions
               if (disposed || phase !== "arrive") return;
               engine.setPlacement(end);
               // The first wave belongs to the arrival; if it is wanted elsewhere by now, it goes there first.
-              if (page.spot !== "duck" && sameSpot(end, wanted())) greet(settle);
+              if (sameSpot(end, wanted())) greet(settle);
               else rest();
             },
           },
@@ -251,7 +255,7 @@ export function createDirector(engine: CharacterEngine, options: DirectorOptions
     });
   };
 
-  /** Move without a walk: phones (up / down in the corner), and small corrections on desktop. */
+  /** Move without a walk: small corrections on desktop (a few px sideways, up / down on the spot). */
   const slide = (to: Placement) => {
     const { duration, ease } = config.contact.slide;
     setGoal(to);
@@ -279,7 +283,7 @@ export function createDirector(engine: CharacterEngine, options: DirectorOptions
       waveAt = Infinity;
       walkOver(to);
     } else {
-      // Phones (and small corrections on desktop): at once, also in the middle of a gesture.
+      // Small corrections: at once, also in the middle of a gesture.
       if (phase === "greet" && !engine.isGesturing()) {
         waveAt = Infinity;
         rest();
@@ -304,10 +308,6 @@ export function createDirector(engine: CharacterEngine, options: DirectorOptions
       history.push("wave");
       if (!engine.wave(() => !disposed && phase === "greet" && rest())) rest();
     } else if (phase === "rest" && time >= nextGestureAt && !engine.isGesturing()) {
-      if (page.spot === "duck") {
-        scheduleGesture(); // no hand over the prints while it is ducked
-        return;
-      }
       if (options.canGesture && !options.canGesture()) return; // try again on the next frame
       nextGestureAt = Infinity;
       const { name, aim } = chooseGesture();
@@ -368,8 +368,7 @@ export function createDirector(engine: CharacterEngine, options: DirectorOptions
       } else if (phase === "enter" || phase === "arrive") {
         // Across the breakpoint, or in the middle of the turn: snap to the new place. No replay.
         standThere();
-        if (page.spot === "duck") rest();
-        else greet(config.intro.settle);
+        greet(config.intro.settle);
       } else if (phase === "walk") {
         // In the middle of a walk between two places: it is simply there in the new size.
         standThere();

@@ -425,6 +425,17 @@
   --logo-height-mobile: 28px;
   --logo-top-mobile: calc(20px + env(safe-area-inset-top, 0px));
 
+  /* Hero text below `lg` (sections/HeroSection.tsx): centred between the logo row (logo, switch pill, pause button)
+     and the head of the resting 3D character – or the menu pill, should that ever be the higher of the two. It keeps
+     --hero-gap-mobile from both. --hero-top-mobile: the lower edge of the switch pill plus that gap;
+     --hero-pill-clear-mobile: the top of the menu pill above the bottom window edge. Where the text does not fit in
+     between (small phones, landscape) it starts at the upper limit and the hero grows taller than the window. */
+  --hero-gap-mobile: 24px;
+  --hero-top-mobile: calc(
+    var(--switch-top-mobile) + var(--switch-button-size) + 2 * var(--switch-padding) + var(--hero-gap-mobile)
+  ); /* 81 px + safe area */
+  --hero-pill-clear-mobile: calc(var(--pill-bottom-mobile) + var(--pill-height-mobile)); /* 60 px */
+
   /* Top fade under the logo: page colour -> transparent */
   --top-fade-height: 140px;
   --top-fade-height-mobile: 120px;
@@ -474,7 +485,10 @@
   /* Diameter of the one (square) glow element, about 150 % of the window's shorter side. vmin + vmax instead of
      vw / vh: the circle keeps its proportion to the window on very wide and very tall windows (150vw would cover a
      short wide window with one flat tint, 150vmin alone would leave a small ball in it), and both units follow the
-     large viewport, so the size does not jump when a phone's browser bar shows or hides. Capped for huge windows. */
+     large viewport, so the size does not jump when a phone's browser bar shows or hides. Capped for huge windows.
+     The phone size is the same glow scaled to the shorter side: 147 % of it at 1440 × 900, 146 % at 390 × 844 – the
+     window's edge midpoints on the shorter axis lie at about 68 % of the radius on both, the page colour is reached
+     along the longer axis and in the corners. */
   --glow-size: min(calc(75vmin + 45vmax), 2400px); /* 1323 px at 1440 × 900 */
   --glow-size-mobile: calc(70vmin + 35vmax); /* 568 px at 390 × 844 */
 

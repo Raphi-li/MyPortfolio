@@ -107,7 +107,7 @@ export function HobbiesSection() {
       {/* Below `md` some prints reach past the content column (as designed): this box spans the window width
           (the column's side padding is px-6) and cuts them at the window edges, so the page never scrolls sideways. */}
       <div className="-mx-6 overflow-x-clip px-6 md:mx-0 md:overflow-x-visible md:px-0">
-        <ul data-character-duck className={stageClass}>
+        <ul className={stageClass}>
           {hobbies.map((hobby, index) => {
             const isFront = index === pile.front;
             const slotIndex = pile.back.indexOf(index);
