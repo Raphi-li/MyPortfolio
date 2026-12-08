@@ -24,7 +24,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   </head>
 
-  <body style="height: 100%; margin: 0; padding: 0;">
+  <!-- The page colour is the body's (theme.css). Its fade on a theme change is the one the page root had while it
+       painted the colour: 0.5 s, like the text colours (components/Layout.tsx). -->
+  <body style="height: 100%; margin: 0; padding: 0; transition: background-color 0.5s cubic-bezier(0.4, 0, 0.2, 1);">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -3,6 +3,7 @@ import { translations } from "../translations";
 import { useLanguage } from "../context/LanguageContext";
 import ClickSpark from "../components/ClickSpark";
 import { CharacterStage } from "../components/character/CharacterStage";
+import { ScrollGlow } from "../components/onepager/ScrollGlow";
 import characterStill from "../../assets/home/Raphi_Mii_4K.webp";
 import { HeroSection } from "../components/sections/HeroSection";
 import { ProjectsSection } from "../components/sections/ProjectsSection";
@@ -14,7 +15,7 @@ import { ContactSection } from "../components/sections/ContactSection";
 import { useSectionRouting } from "../components/shell/useSectionRouting";
 
 /**
- * The one page of the site: the 3D character plus the seven sections. It answers `/` and one path per section
+ * The one page of the site: the background glow, the 3D character and the seven sections. It answers `/` and one path per section
  * (`/projects`, `/me`, `/awards`, `/experience`, `/hobbies`, `/contact`) – one route, so it stays mounted while the
  * menu is used; `useSectionRouting` scrolls to the section of the open path.
  */
@@ -37,6 +38,10 @@ export function Home() {
 
   return (
     <>
+    {/* The one background glow of the page: fixed to the window behind everything (z-index -1), decorative. Mounted
+        here, so only the home page has it, and once: the menu changes the path, not the route, so it never restarts.
+        The pause button of the character below also holds its breathing. */}
+    <ScrollGlow />
     {/* 3D character: a decorative layer (pointer-events none, aria-hidden) plus its pause button. First in the page so
         that the button comes early in the focus order. A sibling of ClickSpark and a direct part of <main> on
         purpose: the stage covers <main> (the nearest positioned ancestor) and sticks to the bottom window edge until the end of <main> – the footer's upper

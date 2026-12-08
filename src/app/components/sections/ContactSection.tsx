@@ -1,7 +1,7 @@
 // Contact (Raphi's frame 70:495 / D7 / M7). From `lg` up: message window (466 × 620) on the left, the plain block
 // with name, links and university (362 px) on the right; the free space under the block belongs to the 3D character.
 // Below `lg`: block, 170 px of free space for the character, message window.
-// Outer spacing, glow and heading style come from Section / SectionHeading.
+// Outer spacing and heading style come from Section / SectionHeading.
 import { Instagram, Linkedin } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 import { translations } from "../../translations";

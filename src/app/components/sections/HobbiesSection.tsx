@@ -1,7 +1,7 @@
 // Hobbies (variant HA – photo prints): a pile of prints, one per hobby. A click, tap or Enter / Space on a print
 // brings it to the front and the print that was in front takes the freed place; on touch a sideways swipe on the front
 // print sends it to the back and brings the next hobby forward. Nothing moves by itself.
-// Outer spacing, glow and heading style come from Section / SectionHeading.
+// Outer spacing and heading style come from Section / SectionHeading.
 import { useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { hobbies } from "../../../content/hobbies";

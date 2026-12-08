@@ -1,5 +1,6 @@
 // The page-side half of the 3D character. The page only imports `CharacterStage` and must not depend on anything
-// else in this folder.
+// else in this folder – except pause.ts, the pause choice that the button here sets and that the page's other endless
+// animation (onepager/ScrollGlow) reads.
 //
 // three.js, the model and the choreography runner are loaded with a dynamic import() after mount; this file and
 // choreography.ts are all that reaches the initial bundle.
@@ -11,15 +12,16 @@ import { blockSink, choreography, fallbackBox, sinksInPlace, spotPlacement, stag
 import type { PageState, StageLayout } from "./choreography";
 import type { CharacterEngine, Placement } from "./types";
 import type { Director } from "./runtime";
+import { setAnimationsPaused, useAnimationsPaused, useHasPausableAnimation } from "./pause";
 
 export interface CharacterStageProps {
   /** Still render shown only when WebGL or the model is unavailable (never while loading). */
   fallbackSrc: string;
   /** Extra classes for the stage – the page sets the stacking order here (e.g. "z-30"). */
   className?: string;
-  /** Accessible name of the button while the character is animated (it pauses). */
+  /** Accessible name of the button while the animations run (it pauses them). */
   pauseLabel: string;
-  /** Accessible name of the button while the character is paused (it plays). */
+  /** Accessible name of the button while the animations are paused (it resumes them). */
   playLabel: string;
 }
 
@@ -47,26 +49,11 @@ function stillPlacementFor(layout: StageLayout, page: PageState): Placement {
 const isDarkTheme = () => document.documentElement.classList.contains("dark");
 const intersects = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
-function readPaused(): boolean {
-  try {
-    return window.sessionStorage.getItem(choreography.pausedStorageKey) === "1";
-  } catch {
-    return false; // storage blocked: the choice just does not survive a reload
-  }
-}
-
-function storePaused(paused: boolean) {
-  try {
-    if (paused) window.sessionStorage.setItem(choreography.pausedStorageKey, "1");
-    else window.sessionStorage.removeItem(choreography.pausedStorageKey);
-  } catch {
-    /* see readPaused */
-  }
-}
-
 /**
  * The character: a decorative layer that never takes pointer events and is hidden from assistive technology (the
- * page provides the text alternative), plus one real control next to it, the pause / play button.
+ * page provides the text alternative), plus one real control next to it, the pause / play button. The button holds
+ * the pause choice of the whole page (pause.ts): it stops the character and every other endless animation that has
+ * registered there, and it shows as long as one of them can run.
  *
  * Mount it once, as a direct part of the page inside a positioned ancestor that ends where the footer begins
  * (`<main>`), and before the page content so that the button comes early in the focus order.
@@ -101,8 +88,9 @@ export function CharacterStage({ fallbackSrc, className = "", pauseLabel, playLa
   /** Where the page wants the character; as state for the still, as a ref for everything that runs outside React. */
   const [page, setPage] = useState<PageState>(AT_REST);
   const pageRef = useRef<PageState>(AT_REST);
-  const [paused, setPaused] = useState(readPaused);
+  const paused = useAnimationsPaused();
   const pausedRef = useRef(paused);
+  const otherAnimation = useHasPausableAnimation();
   const reducedMotion = !!useReducedMotion();
   const riding = choreography.footer === "ride";
 
@@ -476,15 +464,15 @@ export function CharacterStage({ fallbackSrc, className = "", pauseLabel, playLa
   const togglePaused = () => {
     const next = !paused;
     pausedRef.current = next; // read by the engine side before the next render
-    setPaused(next);
-    storePaused(next);
+    setAnimationsPaused(next); // stored for the session; the page's other endless animations follow
     controlRef.current?.setPaused(next);
   };
 
   const layout = size ? stageLayout(size.width, size.height) : null;
   const still = layout ? fallbackBox(stillPlacementFor(layout, page)) : null;
-  // Nothing to pause when nothing moves: reduced motion, the fallback still, or before the model is there.
-  const showButton = status === "ready" && !reducedMotion && layout !== null;
+  // Nothing to pause when nothing moves: under reduced motion, and – unless another endless animation of the page
+  // can run (the background glow) – with the fallback still or before the model is there.
+  const showButton = (status === "ready" || otherAnimation) && !reducedMotion && layout !== null;
   const button = layout?.button;
 
   // The decorative layer. Its opacity is driven from the cover effect above (style.opacity), not from React.

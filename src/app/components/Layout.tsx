@@ -49,10 +49,15 @@ function StartAtTop() {
  * The shell of every page. Nothing here is a header any more: the logo, the two glass pills and the fade under the
  * logo are fixed layers over the page.
  *
- * Layers, bottom to top: page content (auto) · top fade z-20 · 3D character z-30 (inside <main>) · menu pill
+ * Layers, bottom to top: page colour (<body>) · background glow of the home page z -1 (onepager/ScrollGlow, fixed) ·
+ * page content (auto) · top fade z-20 · 3D character z-30 (inside <main>) · menu pill
  * (sticky) and switch pill z-40 · logo z-50 · skip link. For the character to sit between the fade and the pills, <main> and the
  * page-transition wrapper must not form a stacking context: no z-index, no transform, no overflow clipping, and
  * opacity 1 at rest (the wrapper is only translucent during the 0.3 s fade between two pages).
+ *
+ * Nothing from here down to the sections paints a background – not this root, not <main>, not the page-transition
+ * wrapper: the page colour is <body>'s (`bg-background`, see index.html for its fade on a theme change), and a layer
+ * at z-index -1 shows through everything above it. A fill on one of them would cover the glow.
  */
 export function Layout() {
   const { lang, setLang } = useLanguage();
@@ -128,7 +133,7 @@ export function Layout() {
   };
 
   return (
-    <div className="min-h-screen bg-[#ffffff] dark:bg-[#000000] text-[#1d1d1f] dark:text-[#f5f5f7] flex flex-col relative transition-colors duration-500">
+    <div className="min-h-screen text-[#1d1d1f] dark:text-[#f5f5f7] flex flex-col relative transition-colors duration-500">
       {/* Skip Link for keyboard users - WCAG 2.2 */}
       <a href="#main-content" className="skip-link" onClick={skipToContent}>
         {t.nav.skipToContent}

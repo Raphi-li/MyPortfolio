@@ -1,5 +1,5 @@
 // Experience (variant EA): from `md` up the time ruler with the window stack (experience/TimeMachine), below `md` the
-// app switcher as before. Outer spacing, glow and heading style come from Section / SectionHeading.
+// app switcher as before. Outer spacing and heading style come from Section / SectionHeading.
 import { useEffect, useState } from "react";
 import { timeline } from "../../../content/timeline";
 import { useLanguage } from "../../context/LanguageContext";

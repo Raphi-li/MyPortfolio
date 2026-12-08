@@ -5,8 +5,8 @@ import { useLanguage } from "../../context/LanguageContext";
 
 /**
  * Projects: the centred heading and the watch-style app grid, one round app per project. Every app is a link to the
- * project's case-study page; the grid brings its own hint line. Section fill, glow, padding and the heading style come
- * from the shared Section wrapper.
+ * project's case-study page; the grid brings its own hint line. Padding and the heading style come from the shared
+ * Section wrapper.
  */
 export function ProjectsSection() {
   const { lang } = useLanguage();

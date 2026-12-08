@@ -367,7 +367,7 @@
 }
 
 /* ==========================================================================
-   One-pager: Liquid Glass pills, floating logo, top fade, section glows
+   One-pager: Liquid Glass pills, floating logo, top fade, background glow
    New tokens only (approved with the one-pager design, 2026-12-07). Suffixes follow the scheme above:
    `-mobile` = value below the `lg` breakpoint (1024 px, the "phone rule"), `-dark` = dark theme.
    Tokens built on --background / --border follow the theme by themselves.
@@ -437,42 +437,67 @@
   /* Card radius (28 px was a literal on the site) */
   --radius-card: 28px;
 
-  /* Section glows: one radial colour glow per section (same hues in light and dark) */
-  --glow-color-top: #f4c300; /* yellow – SPRYTE accent */
-  --glow-color-projects: #ff6600; /* orange – Migros accent */
-  --glow-color-me: #e5458f; /* pink – end of the statement gradient */
-  --glow-color-awards: #ff9f0a; /* amber – the site's award colour */
-  --glow-color-experience: #0071e3; /* blue – site blue */
-  --glow-color-hobbies: #2e9b57; /* green – Helvetic Fishing accent */
-  --glow-color-contact: #bf5af2; /* purple – glow of the former Contact page */
+  /* Background glow: ONE fixed radial glow behind the whole home page (onepager/ScrollGlow.tsx). Its colour blends
+     from section to section while scrolling; <Section> hands the tokens on as data-glow / data-glow-x.
+     Light: yellow and peach as Raphi gave them; the other five are tints of the approved section hues at the
+     yellow's lightness (OKLCH L 0.93), none stronger in chroma than the peach.
+     Dark: the approved hues at OKLCH L 0.28 (chroma <= 0.09) – between the two strengths of the former glows. */
+  --glow-color-top: #ffe7a3; /* pale warm yellow – given by Raphi */
+  --glow-color-projects: #ffc9a8; /* soft peach – given by Raphi */
+  --glow-color-me: #ffe0ea; /* pink */
+  --glow-color-awards: #ffe5bb; /* amber – between the yellow and the peach in hue */
+  --glow-color-experience: #daeaff; /* blue */
+  --glow-color-hobbies: #d4efd9; /* green */
+  --glow-color-contact: #f3e2fd; /* purple */
+  --glow-color-top-dark: #342700;
+  --glow-color-projects-dark: #481700;
+  --glow-color-me-dark: #49102a;
+  --glow-color-awards-dark: #3d2200;
+  --glow-color-experience-dark: #032854;
+  --glow-color-hobbies-dark: #003315;
+  --glow-color-contact-dark: #381848;
 
-  /* Peak alpha per section (centre of the glow) */
-  --glow-peak-top: 0.22;
-  --glow-peak-projects: 0.42;
-  --glow-peak-me: 0.18;
-  --glow-peak-awards: 0.2;
-  --glow-peak-experience: 0.38;
-  --glow-peak-hobbies: 0.42;
-  --glow-peak-contact: 0.4;
+  /* Overall strength of the glow (opacity of the element): 1 = the colours above at the very centre. */
+  --glow-opacity: 1;
+  --glow-opacity-dark: 1;
 
-  /* Two strength levels = the highest peak a section of that level may use.
-     soft: text sits directly on the glow · strong: an object (grid, windows, prints, message window) sits on it. */
-  --glow-cap-soft: 0.22;
-  --glow-cap-strong: 0.42;
-  --glow-cap-soft-dark: 0.18;
-  --glow-cap-strong-dark: 0.36;
+  /* Where the glow centre sits per section: offset from the window centre (+ = right). It follows the section's
+     main element and alternates, so the glow wanders a little while scrolling. Below `lg` the component halves it. */
+  --glow-x-top: 15vw; /* behind the character */
+  --glow-x-projects: 0vw; /* app grid, centred */
+  --glow-x-me: -8vw; /* statement, left */
+  --glow-x-awards: 5vw; /* award text column */
+  --glow-x-experience: -5vw; /* window stack */
+  --glow-x-hobbies: 4vw; /* print pile */
+  --glow-x-contact: -12vw; /* message window */
 
-  /* Shape, same for all: peak at the centre, 0.32 × peak at 45 % of the radius, transparent at 80 % */
-  --glow-stop-peak: 0%;
-  --glow-stop-mid: 45%;
-  --glow-stop-end: 80%;
-  --glow-mid-factor: 0.32;
+  /* Diameter of the one (square) glow element, about 150 % of the window's shorter side. vmin + vmax instead of
+     vw / vh: the circle keeps its proportion to the window on very wide and very tall windows (150vw would cover a
+     short wide window with one flat tint, 150vmin alone would leave a small ball in it), and both units follow the
+     large viewport, so the size does not jump when a phone's browser bar shows or hides. Capped for huge windows. */
+  --glow-size: min(calc(75vmin + 45vmax), 2400px); /* 1323 px at 1440 × 900 */
+  --glow-size-mobile: calc(70vmin + 35vmax); /* 568 px at 390 × 844 */
+
+  /* Falloff from the centre (0 %) to the edge of the element (100 %, transparent): share of the colour at two
+     stops in between. A straight line would be 65 % and 32 %; these let the glow run out a little more gently. */
+  --glow-falloff-mid-stop: 35%;
+  --glow-falloff-mid-strength: 58%;
+  --glow-falloff-far-stop: 68%;
+  --glow-falloff-far-strength: 20%;
 }
 
 .dark {
   --glass-edge-top: var(--glass-edge-top-dark);
   --glass-edge-line: var(--glass-edge-line-dark);
   --glass-edge-bottom: var(--glass-edge-bottom-dark);
+  --glow-color-top: var(--glow-color-top-dark);
+  --glow-color-projects: var(--glow-color-projects-dark);
+  --glow-color-me: var(--glow-color-me-dark);
+  --glow-color-awards: var(--glow-color-awards-dark);
+  --glow-color-experience: var(--glow-color-experience-dark);
+  --glow-color-hobbies: var(--glow-color-hobbies-dark);
+  --glow-color-contact: var(--glow-color-contact-dark);
+  --glow-opacity: var(--glow-opacity-dark);
 }
 
 @layer components {
@@ -530,156 +555,18 @@
     );
   }
 
-  /* Section glow – rendered by <Section> only (src/app/components/onepager/Section.tsx).
-     The element is the glow box; centre and radii are fractions of that box. It never leaves the section
-     sideways (no horizontal scrolling), is decorative and never catches the pointer.
-     Values below `lg`: soft = centre x 50 %, radius x 120 %; strong = centre x 50 %, radius x 90 %,
-     centre y behind the section's main element (Figma page component, mobile). */
-  .section-glow {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    --_cap: var(--glow-cap-soft);
-    --_alpha: min(var(--_peak, 0), var(--_cap));
-    background-repeat: no-repeat;
-    background-image: radial-gradient(
-      ellipse var(--_rx, 50%) var(--_ry, 50%) at var(--_cx, 50%) var(--_cy, 50%),
-      color-mix(in srgb, var(--_color, transparent) calc(var(--_alpha) * 100%), transparent) var(--glow-stop-peak),
-      color-mix(in srgb, var(--_color, transparent) calc(var(--_alpha) * var(--glow-mid-factor) * 100%), transparent)
-        var(--glow-stop-mid),
-      color-mix(in srgb, var(--_color, transparent) 0%, transparent) var(--glow-stop-end)
-    );
-  }
-
-  .dark .section-glow {
-    --_cap: var(--glow-cap-soft-dark);
-  }
-
-  .section-glow:is([data-glow="projects"], [data-glow="experience"], [data-glow="hobbies"], [data-glow="contact"]) {
-    --_cap: var(--glow-cap-strong);
-  }
-
-  .dark .section-glow:is([data-glow="projects"], [data-glow="experience"], [data-glow="hobbies"], [data-glow="contact"]) {
-    --_cap: var(--glow-cap-strong-dark);
-  }
-
-  .section-glow[data-glow="top"] {
-    --_color: var(--glow-color-top);
-    --_peak: var(--glow-peak-top);
-    --_cx: 50%;
-    --_cy: 60%;
-    --_rx: 120%;
-    --_ry: 48%;
-  }
-
-  .section-glow[data-glow="projects"] {
-    --_color: var(--glow-color-projects);
-    --_peak: var(--glow-peak-projects);
-    --_cx: 50%;
-    --_cy: 58%;
-    --_rx: 90%;
-    --_ry: 40%;
-  }
-
-  .section-glow[data-glow="me"] {
-    --_color: var(--glow-color-me);
-    --_peak: var(--glow-peak-me);
-    --_cx: 50%;
-    --_cy: 56%;
-    --_rx: 120%;
-    --_ry: 50%;
-  }
-
-  .section-glow[data-glow="awards"] {
-    --_color: var(--glow-color-awards);
-    --_peak: var(--glow-peak-awards);
-    --_cx: 50%;
-    --_cy: 55%;
-    --_rx: 120%;
-    --_ry: 50%;
-  }
-
-  .section-glow[data-glow="experience"] {
-    --_color: var(--glow-color-experience);
-    --_peak: var(--glow-peak-experience);
-    --_cx: 50%;
-    --_cy: 58%;
-    --_rx: 90%;
-    --_ry: 38%;
-  }
-
-  .section-glow[data-glow="hobbies"] {
-    --_color: var(--glow-color-hobbies);
-    --_peak: var(--glow-peak-hobbies);
-    --_cx: 50%;
-    --_cy: 50%;
-    --_rx: 90%;
-    --_ry: 50%;
-  }
-
-  .section-glow[data-glow="contact"] {
-    --_color: var(--glow-color-contact);
-    --_peak: var(--glow-peak-contact);
-    --_cx: 50%;
-    --_cy: 70%;
-    --_rx: 90%;
-    --_ry: 30%;
+  /* Background glow – rendered once by <ScrollGlow> (src/app/components/onepager/ScrollGlow.tsx):
+     [data-scroll-glow] is the fixed, clipped layer behind the page, [data-scroll-glow-blob] the one square element
+     in it. The component sets size, transform and the gradient (colour from --glow-color-*, falloff from
+     --glow-falloff-*); CSS only sets the overall strength and switches the glow off (see the media queries below). */
+  [data-scroll-glow-blob] {
+    opacity: var(--glow-opacity);
   }
 
   /* Desktop rule: from `lg` (1024 px) up */
   @media (min-width: 64rem) {
     .top-fade {
       height: var(--top-fade-height);
-    }
-
-    .section-glow[data-glow="top"] {
-      --_cx: 60%;
-      --_cy: 55%;
-      --_rx: 80%;
-      --_ry: 55%;
-    }
-
-    .section-glow[data-glow="projects"] {
-      --_cx: 50%;
-      --_cy: 56%;
-      --_rx: 45%;
-      --_ry: 46%;
-    }
-
-    .section-glow[data-glow="me"] {
-      --_cx: 42%;
-      --_cy: 55%;
-      --_rx: 70%;
-      --_ry: 55%;
-    }
-
-    .section-glow[data-glow="awards"] {
-      --_cx: 42%;
-      --_cy: 55%;
-      --_rx: 70%;
-      --_ry: 50%;
-    }
-
-    .section-glow[data-glow="experience"] {
-      --_cx: 44%;
-      --_cy: 62%;
-      --_rx: 55%;
-      --_ry: 42%;
-    }
-
-    .section-glow[data-glow="hobbies"] {
-      --_cx: 41%;
-      --_cy: 50%;
-      --_rx: 45%;
-      --_ry: 50%;
-    }
-
-    .section-glow[data-glow="contact"] {
-      --_cx: 33%;
-      --_cy: 60%;
-      --_rx: 50%;
-      --_ry: 42%;
     }
   }
 
@@ -709,9 +596,9 @@
     }
   }
 
-  /* Reduced transparency: no glows, pills opaque without blur. */
+  /* Reduced transparency: no background glow (plain page colour), pills opaque without blur. */
   @media (prefers-reduced-transparency: reduce) {
-    .section-glow {
+    [data-scroll-glow] {
       display: none;
     }
 
@@ -730,11 +617,11 @@
     }
   }
 
-  /* Forced colours: no glows; pill and fade opaque in the page colour (the browser swaps every author colour for
+  /* Forced colours: no background glow; pill and fade opaque in the page colour (the browser swaps every author colour for
      the system palette here but keeps its alpha, so the fills must be opaque); the pill edge becomes a real line
      because box shadows are dropped; gradients are dropped too, so the fade is cut out with a mask instead. */
   @media (forced-colors: active) {
-    .section-glow {
+    [data-scroll-glow] {
       display: none;
     }
 

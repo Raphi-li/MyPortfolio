@@ -1,7 +1,7 @@
 // Awards (variant AA – the result is the headline): one row per award of `allAwards`, in data order.
 // From `md` up: result block, then photo (340 × 227) and details side by side. Below `md` (frame "AA-m · with
 // photos", Raphi 2026-12-08): one column – result, the photo at full column width (3:2, same radius), details
-// without the description. Outer spacing, glow and heading style come from Section / SectionHeading.
+// without the description. Outer spacing and heading style come from Section / SectionHeading.
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
 import { allAwards } from "../../../content/projects";
