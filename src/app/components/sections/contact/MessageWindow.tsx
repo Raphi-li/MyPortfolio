@@ -346,9 +346,8 @@ export function MessageWindow({ className = "" }: { className?: string }) {
         )}
       </div>
 
-      {/* Compose bar. data-character-duck: on phones the 3D character ducks in its corner while this row is where
-          it would stand (contracts: character hooks), so the field and the send button stay free at the page end. */}
-      <form onSubmit={onSubmit} data-character-duck className="shrink-0 flex items-end gap-2 px-3 md:px-4 py-3 border-t border-black/5 dark:border-white/10 bg-white dark:bg-[#1c1c1e]">
+      {/* Compose bar. */}
+      <form onSubmit={onSubmit} className="shrink-0 flex items-end gap-2 px-3 md:px-4 py-3 border-t border-black/5 dark:border-white/10 bg-white dark:bg-[#1c1c1e]">
         <label htmlFor="contact-compose" className="sr-only">
           {placeholder}
         </label>

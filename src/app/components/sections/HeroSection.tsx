@@ -1,16 +1,26 @@
+import type { CSSProperties } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Link } from "react-router";
 import { translations } from "../../translations";
 import { useLanguage } from "../../context/LanguageContext";
+import { mobileHeadroomCss } from "../character/choreography";
 import { Section } from "../onepager/Section";
 import { sectionPath } from "../shell/sections";
 
+/** Below `lg`: how far the resting 3D character reaches up from the bottom window edge (a CSS length). */
+const CHARACTER_HEADROOM = mobileHeadroomCss();
+
 /**
- * Section 1 of the one-pager: the hero, exactly one window high.
- * Text centred inside the left column (from `lg` up) or over the full width, top-aligned (below `lg`); the right
- * side / the bottom of the first screen stays free for the 3D character (pages/Home.tsx mounts it).
- * The top padding keeps the text clear of the floating logo and the switch pill: the block sits where it sat under
- * the former 56 px header (frames D1 / M1).
+ * Section 1 of the one-pager: the hero, one window high.
+ * From `lg` up: text centred inside the left column, the right side stays free for the 3D character (pages/Home.tsx
+ * mounts it); the top padding keeps the text clear of the floating logo and the switch pill – the block sits where
+ * it sat under the former 56 px header (frame D1).
+ * Below `lg`: text over the full width, centred vertically between the logo row and the head of the resting
+ * character in the bottom right corner (Raphi, 2026-12-08: more space at the top, the text "more centred from top to
+ * bottom"). The two paddings are those limits plus a gap (tokens `--hero-*-mobile` in theme.css; the character's
+ * height comes from its choreography, in `svh` like the hero itself, so a phone's browser bar does not move it).
+ * Where the text is taller than the space in between (small phones, landscape) it starts at the upper limit and
+ * the hero grows taller than the window.
  */
 export function HeroSection() {
   const { lang } = useLanguage();
@@ -22,7 +32,10 @@ export function HeroSection() {
 
   return (
     <Section id="top" contained={false}>
-      <div className="flex flex-1 items-start lg:items-center min-h-svh pt-[calc(6rem+env(safe-area-inset-top,0px))] pb-16 lg:pt-[7.5rem]">
+      <div
+        style={{ "--character-headroom": CHARACTER_HEADROOM } as CSSProperties}
+        className="flex flex-1 items-center min-h-svh pt-[var(--hero-top-mobile)] pb-[calc(max(var(--character-headroom),var(--hero-pill-clear-mobile))+var(--hero-gap-mobile))] lg:pt-[7.5rem] lg:pb-16"
+      >
         <div className="w-full max-w-[90rem] mx-auto px-8 lg:px-0">
           <div className="flex flex-col items-center text-center lg:ml-[12.5%] lg:w-[44.444%]">
             {/* Main Headline */}

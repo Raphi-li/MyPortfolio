@@ -4,24 +4,29 @@
 // Source of the numbers: .work/3d-character-home/design-spec.md (Figma section 28:2). [F] = drawn in Figma,
 // [D] = derived from the drawing, [R] = design's recommendation, [T] = tuned in the browser during integration.
 // One-pager (the `contact` block, the phone pause button, `topInsetPx`): .work/onepager/handoff.md section 4 and
-// the frames D1 / D7 / D8 and M1 / M6 / M7.
+// the frames D1 / D7 / D8 and M1 / M6 / M7. The phone rules of that handoff (raised in Contact, ducked over the hobby
+// pile, the Experience cards and the chat input, sinking under the Contact block) were taken out on 2026-12-08.
 import type { Easing, Placement } from "./types";
 
 /**
- * The places the character can stand in. "rest": its corner. "contact": the Contact place (desktop: under the
- * Contact block; phones: its corner, raised). "duck": phones only, lowered in its corner while the hobby pile is
- * where it would stand.
+ * The places the character can stand in. "rest": its corner. "contact": the Contact place (desktop only: under the
+ * Contact block, when the footer is reached). Below `breakpoint` there is only "rest": after the walk-in the
+ * character stays in its corner, in every section and at every scroll position (Raphi, 2026-12-08: "he should
+ * always stay in that position, he shouldn't duck and so on").
  */
-export type Spot = "rest" | "contact" | "duck";
+export type Spot = "rest" | "contact";
 
 /** What the page asks of the character right now (read from the DOM by CharacterStage). */
 export interface PageState {
   spot: Spot;
-  /** Centre of the Contact block, px from the left edge of the stage; null while the block is not on the page. */
+  /**
+   * Centre of the Contact block, px from the left edge of the stage; null while the block is not on the page (and
+   * always on phones, where the block does not move the character).
+   */
   contactX: number | null;
   /**
    * Lower edge of the Contact block, px from the top edge of the stage (kept within the stage). Null while the
-   * block is not on the page, not in the window, or not above where the character stands.
+   * block is not on the page, not in the window, or not above where the character stands (and always on phones).
    */
   contactFloor: number | null;
 }
@@ -121,15 +126,15 @@ export const choreography = {
    */
   footer: "ride" as "ride" | "behind" | "front",
 
-  /** The Contact place and, on phones, the ducked place. */
+  /** The Contact place. Desktop only: on phones the character stays at its resting place. */
   contact: {
     /**
-     * The Contact section's block with name / links / university. Desktop: the character stands centred under it.
-     * Everywhere: the character never covers it (see `gapPx`). Phones: it also triggers the raise.
+     * The Contact section's block with name / links / university. Desktop: the character stands centred under it
+     * at the page end and never covers it there (see `gapPx`). Phones: no rule, the block passes behind the character.
      */
     selector: "[data-character-contact]",
     /**
-     * The head keeps this many px below the block wherever that is needed: the character then stands lower than
+     * The head keeps this many px below the block at the Contact place: the character then stands lower than
      * its place (and follows the block while the page scrolls) ...
      */
     gapPx: 20, // [F] D7: "about 20 px under the university line"
@@ -175,31 +180,7 @@ export const choreography = {
       minPx: 40, // [T]
       // The turn back to the viewer is `intro.turn`, started when the walk begins to slow into Idle.
     },
-    mobile: {
-      /**
-       * Phones: the character comes up while at least `enter` of the block's height is inside the window, and goes
-       * back when less than `leave` of it is (the gap keeps it from flickering on the threshold) ...
-       */
-      visibleShare: { enter: 0.5, leave: 0.4 }, // [R] handoff: "half of the block visible"; leave [T]
-      /** ... by this many resting body heights ... */
-      raise: 0.315, // [D] frames M1 / M7: stand-in 80 px higher, 80 / 254
-      /** ... but its soles never come higher above the bottom edge than this (px): it must not float. */
-      maxSolesAbove: 11, // [T] = mobile.walkSolesAbove, the line it walks in on
-      /** The block wins over the place completely: the character may go all the way under the edge for it. */
-      minVisible: 0, // [T]
-    },
-    /**
-     * Phones: lowered in its corner while a marked element (the hobby pile; any number of elements may carry the
-     * attribute) is where it would stand.
-     */
-    duck: {
-      selector: "[data-character-duck]",
-      /** Share of the body height that still shows above the bottom edge: the hair and the eyes. */
-      visible: 0.23, // [D] frame M6: about 59 px of the stand-in
-      /** The pile counts as "there" this many px before it reaches the character (rotated prints hang over). */
-      marginPx: 40, // [T]
-    },
-    /** Moves without a walk (phones: up / down; desktop: small corrections). Immediate when frozen. */
+    /** Moves without a walk (small corrections at the Contact place). Immediate when frozen. */
     slide: { duration: 0.5, ease: [0.22, 1, 0.36, 1] as Easing }, // [T]
   },
 
@@ -316,29 +297,23 @@ export function stageLayout(width: number, height: number, config: Choreography 
   };
 }
 
-/** Where the character stands for `page.spot`: always the resting size, facing the viewer. */
+/**
+ * Where the character stands for `page.spot`: always the resting size, facing the viewer. Phones: always the
+ * resting place, whatever the page says.
+ */
 export function spotPlacement(layout: StageLayout, page: PageState, config: Choreography = choreography): Placement {
   const { rest } = layout;
-  const c = config.contact;
-  if (layout.desktop) {
-    if (page.spot !== "contact") return rest; // nothing to duck for on desktop
-    const d = c.desktop;
-    const leftmost = layout.width / 2 + d.clearOfCentrePx + d.halfBody * rest.height;
-    const x = Math.min(rest.x, Math.max(leftmost, page.contactX ?? rest.x)); // the right limit wins
-    return { ...rest, x, feetY: layout.height + d.solesBelow * rest.height };
-  }
-  if (page.spot === "duck") return { ...rest, feetY: layout.height + (1 - c.duck.visible) * rest.height };
-  if (page.spot === "contact") {
-    const highest = Math.min(rest.feetY, layout.height - c.mobile.maxSolesAbove);
-    return { ...rest, feetY: Math.max(highest, rest.feetY - c.mobile.raise * rest.height) };
-  }
-  return rest;
+  if (!layout.desktop || page.spot !== "contact") return rest;
+  const d = config.contact.desktop;
+  const leftmost = layout.width / 2 + d.clearOfCentrePx + d.halfBody * rest.height;
+  const x = Math.min(rest.x, Math.max(leftmost, page.contactX ?? rest.x)); // the right limit wins
+  return { ...rest, x, feetY: layout.height + d.solesBelow * rest.height };
 }
 
 /**
  * How many px lower than `at` the character must be drawn so that its head stays `gapPx` below the Contact block
  * (as far as `minVisible` allows). 0 where the block ends above the head anyway, while the block is not near
- * (`contactFloor` null), and for a ducked character.
+ * (`contactFloor` null), and always on phones (the character never leaves its resting place there).
  */
 export function blockSink(
   layout: StageLayout,
@@ -346,15 +321,31 @@ export function blockSink(
   at: Placement,
   config: Choreography = choreography,
 ): number {
-  if (page.contactFloor === null || (!layout.desktop && page.spot === "duck")) return 0;
+  if (!layout.desktop || page.contactFloor === null) return 0;
   const c = config.contact;
-  const lowest = layout.height - (layout.desktop ? c.desktop.minVisible : c.mobile.minVisible) * at.height;
+  const lowest = layout.height - c.desktop.minVisible * at.height;
   return Math.max(0, Math.min(page.contactFloor + c.gapPx, lowest) - (at.feetY - at.height));
 }
 
-/** Is the sink applied where the character stands for `page`? (Desktop: at the Contact place, or everywhere.) */
+/** Is the sink applied where the character stands for `page`? (Desktop: at the Contact place, or everywhere. Phones: never.) */
 export function sinksInPlace(layout: StageLayout, page: PageState, config: Choreography = choreography): boolean {
-  return !layout.desktop || page.spot === "contact" || config.contact.desktop.clearAtRest;
+  return layout.desktop && (page.spot === "contact" || config.contact.desktop.clearAtRest);
+}
+
+/**
+ * How far the resting character reaches up from the bottom window edge below `breakpoint` (top of the hair to the
+ * edge), as a CSS length – for page content that keeps clear of it (the hero text, sections/HeroSection.tsx).
+ * The numbers of `stageLayout()`: the resting height times the share of it that shows above the edge. `svh` like
+ * the stage (one small viewport high, see CharacterStage), `vh` in a browser without it.
+ */
+export function mobileHeadroomCss(config: Choreography = choreography): string {
+  const v: StageVariant = config.mobile;
+  const share = 1 - v.solesBelow;
+  const vh = typeof CSS !== "undefined" && CSS.supports("height", "100svh") ? "svh" : "vh";
+  const percent = (fraction: number) => Math.round(share * fraction * 1e5) / 1e3;
+  const terms = [`${percent(v.restHeight.ofWidth)}vw`, `${percent(v.restHeight.ofHeight)}${vh}`];
+  if (v.restHeight.maxPx !== undefined) terms.push(`${Math.round(share * v.restHeight.maxPx * 10) / 10}px`);
+  return `min(${terms.join(", ")})`;
 }
 
 /** CSS box (px) of the still image so that its figure covers the character standing at `at` (spec section 9). */

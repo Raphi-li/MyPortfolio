@@ -1,6 +1,6 @@
 import { PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { animate, AnimatePresence, motion, MotionValue, useMotionValue, useReducedMotion, useTransform } from "motion/react";
-import { ArrowUpRight, Briefcase, GraduationCap, Medal, RotateCcw, Star } from "lucide-react";
+import { animate, motion, MotionValue, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import { ArrowUpRight, Briefcase, GraduationCap, Medal, Star } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 
 export interface SwitcherItem {
@@ -24,6 +24,8 @@ function iconFor(item: SwitcherItem) {
  * One card of the switcher. Its position follows the continuous index `pos`:
  * newer cards (right) lie on top and slide away fully, older cards (left)
  * stay compressed underneath, like the iPhone app switcher.
+ * A card has no gesture of its own: it cannot be closed or dragged, so a vertical swipe that starts on it scrolls
+ * the page (the stage allows `pan-y`), and a sideways one browses (the stage's pointer handlers).
  */
 function Card({
   item,
@@ -31,14 +33,12 @@ function Card({
   pos,
   width,
   isActive,
-  onClose,
 }: {
   item: SwitcherItem;
   index: number;
   pos: MotionValue<number>;
   width: number;
   isActive: boolean;
-  onClose: () => void;
 }) {
   const { lang } = useLanguage();
   const x = useTransform(pos, (p) => {
@@ -59,27 +59,12 @@ function Card({
   const labelOpacity = useTransform(pos, (p) => Math.max(0, 1 - Math.abs(index - p) * 1.6));
   const Icon = iconFor(item);
 
-  // Swipe up to close
-  const y = useMotionValue(0);
-  const opacity = useTransform(y, [-260, 0], [0, 1]);
-
   return (
     <motion.div
       className="absolute top-0 left-0 h-full"
       style={{ width, x, scale, opacity: cardOpacity, zIndex: index, transformOrigin: "50% 60%" }}
-      exit={{ y: -500, opacity: 0, transition: { duration: 0.3, ease: "easeIn" } }}
     >
-      <motion.div
-        className="h-full flex flex-col"
-        style={{ y, opacity }}
-        drag={isActive ? "y" : false}
-        dragConstraints={{ top: 0, bottom: 0 }}
-        dragElastic={{ top: 0.9, bottom: 0.05 }}
-        dragDirectionLock
-        onDragEnd={(_, info) => {
-          if (info.offset.y < -110 || info.velocity.y < -600) onClose();
-        }}
-      >
+      <div className="h-full flex flex-col">
         {/* App label above the card */}
         <motion.div className="flex items-center gap-2 mb-2 px-1 h-7" style={{ opacity: labelOpacity }}>
           <span
@@ -112,18 +97,20 @@ function Card({
             )}
           </div>
         </div>
-      </motion.div>
+      </div>
     </motion.div>
   );
 }
 
-/** Werdegang on phones: an iPhone-style app switcher. Swipe sideways to browse, swipe a card up to close it. */
+/**
+ * Werdegang on phones: an iPhone-style app switcher. Swipe (or drag) sideways to browse the stations; all of them
+ * stay in the stack – no card can be closed or removed. Vertical swipes belong to the page: they scroll it, also
+ * when they start on a card.
+ */
 export function AppSwitcher({ items }: { items: SwitcherItem[] }) {
   const { lang } = useLanguage();
   const reduceMotion = useReducedMotion();
-  const [closed, setClosed] = useState<string[]>([]);
-  const visible = items.filter((it) => !closed.includes(it.id));
-  const last = visible.length - 1;
+  const last = items.length - 1;
 
   const stageRef = useRef<HTMLDivElement>(null);
   const [stageWidth, setStageWidth] = useState(0);
@@ -146,13 +133,7 @@ export function AppSwitcher({ items }: { items: SwitcherItem[] }) {
     animate(pos, clamped, reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 32, velocity });
   };
 
-  // Keep the focus valid when cards are closed
-  useEffect(() => {
-    if (pos.get() > last) snapTo(last);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [last]);
-
-  // Horizontal drag through the cards (vertical gestures go to the card / page)
+  // Horizontal drag through the cards (vertical gestures go to the page: `touch-pan-y` on the stage)
   const drag = useRef<{ x: number; y: number; start: number; axis: "x" | "y" | null; t: number; lastX: number } | null>(null);
   const onPointerDown = (e: PointerEvent) => {
     drag.current = { x: e.clientX, y: e.clientY, start: pos.get(), axis: null, t: performance.now(), lastX: e.clientX };
@@ -179,8 +160,6 @@ export function AppSwitcher({ items }: { items: SwitcherItem[] }) {
     snapTo(Math.round(pos.get() + flick * 0.5), v);
   };
 
-  const close = (id: string) => setClosed((c) => [...c, id]);
-
   return (
     <div>
       <div
@@ -192,53 +171,19 @@ export function AppSwitcher({ items }: { items: SwitcherItem[] }) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        // On phones the 3D character ducks in its corner while the cards are where it would stand (frame M5),
-        // so it does not cover the front card's button.
-        data-character-duck
         className="relative h-[560px] touch-pan-y select-none"
       >
         <div className="absolute inset-y-0" style={{ left: (stageWidth - cardWidth) / 2, width: cardWidth }}>
-          <AnimatePresence>
-            {stageWidth > 0 &&
-              visible.map((item, i) => (
-                <Card
-                  key={item.id}
-                  item={item}
-                  index={i}
-                  pos={pos}
-                  width={cardWidth}
-                  isActive={i === active}
-                  onClose={() => close(item.id)}
-                />
-              ))}
-          </AnimatePresence>
+          {stageWidth > 0 &&
+            items.map((item, i) => (
+              <Card key={item.id} item={item} index={i} pos={pos} width={cardWidth} isActive={i === active} />
+            ))}
         </div>
-
-        {visible.length === 0 && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center gap-4">
-            <p className="text-lg font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{lang === "de" ? "Alles geschlossen." : "All closed."}</p>
-          </div>
-        )}
       </div>
 
-      <div className="mt-6 flex items-center justify-between gap-4">
-        <p className="text-xs text-[#5e5e63] dark:text-[#b8b8b8]">
-          {lang === "de" ? "Wische seitwärts zum Blättern, nach oben zum Schliessen." : "Swipe sideways to browse, up to close."}
-        </p>
-        {closed.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              setClosed([]);
-              pos.set(items.length - 1);
-            }}
-            className="shrink-0 inline-flex items-center gap-2 px-4 h-11 rounded-full bg-[#f5f5f7] dark:bg-[#1d1d1f] text-sm font-medium text-[#1d1d1f] dark:text-[#f5f5f7]"
-          >
-            <RotateCcw size={14} aria-hidden="true" />
-            {lang === "de" ? "Wiederherstellen" : "Restore"}
-          </button>
-        )}
-      </div>
+      <p className="mt-6 text-xs text-[#5e5e63] dark:text-[#b8b8b8]">
+        {lang === "de" ? "Wische seitwärts zum Blättern." : "Swipe sideways to browse."}
+      </p>
     </div>
   );
 }

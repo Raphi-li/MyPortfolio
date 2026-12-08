@@ -56,8 +56,9 @@ function StartAtTop() {
  * opacity 1 at rest (the wrapper is only translucent during the 0.3 s fade between two pages).
  *
  * Nothing from here down to the sections paints a background – not this root, not <main>, not the page-transition
- * wrapper: the page colour is <body>'s (`bg-background`, see index.html for its fade on a theme change), and a layer
- * at z-index -1 shows through everything above it. A fill on one of them would cover the glow.
+ * wrapper: the page colour is <body>'s (`bg-background`; see index.html for its fade on a theme change and for why
+ * the body is as high as the page), and a layer at z-index -1 shows through everything above it. A fill on one of
+ * them would cover the glow.
  */
 export function Layout() {
   const { lang, setLang } = useLanguage();
