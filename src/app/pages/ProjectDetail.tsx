@@ -14,7 +14,7 @@ const muted = "text-[#5e5e63] dark:text-[#b8b8b8]";
 const strong = "text-[#1d1d1f] dark:text-[#f5f5f7]";
 const tile = "rounded-[28px] bg-[#f5f5f7] dark:bg-[#1d1d1f]";
 const pillButton =
-  "inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#0066cc] focus:ring-offset-2";
+  "inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#0066cc] focus:ring-offset-2";
 const primaryButton = `${pillButton} bg-[#1d1d1f] dark:bg-[#f5f5f7] text-white dark:text-[#1d1d1f] hover:bg-[#333336] dark:hover:bg-[#e5e5ea]`;
 const secondaryButton = `${pillButton} bg-[#f5f5f7] dark:bg-[#1d1d1f] ${strong} hover:bg-[#e8e8ed] dark:hover:bg-[#2c2c2e]`;
 
@@ -49,7 +49,7 @@ function BackLink() {
   return (
     <Link
       to="/projects"
-      className={`inline-flex items-center gap-2 text-sm font-medium ${muted} hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] transition-colors focus:outline-none focus:ring-2 focus:ring-[#0066cc] rounded-lg px-2 py-1`}
+      className={`inline-flex items-center gap-2 text-sm font-medium ${muted} hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#0066cc] rounded-lg px-2 py-1`}
     >
       <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
       <span>{translations[lang].projectDetail.backToProjects}</span>
@@ -145,7 +145,9 @@ function PageShell({ color, children }: { color: string; children: ReactNode }) 
   }, []);
   return (
     <ClickSpark sparkColor={isDark ? "#ffffff" : "#000000"} sparkSize={19} sparkRadius={40} sparkCount={13} duration={400} disableOnMobile>
-      <div className="relative w-full min-h-screen pt-28 pb-24" style={accentVars(color)}>
+      {/* Top padding = the former 7rem plus the 3.5rem of the removed header: the page starts clear of the floating
+          logo and the switch pill, where it started before. */}
+      <div className="relative w-full min-h-screen pt-[10.5rem] pb-24" style={accentVars(color)}>
         {/* Faded glow in the project colour behind the top of the page */}
         <div
           aria-hidden="true"

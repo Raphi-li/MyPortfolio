@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en" style="height: 100%;">
+<html lang="de" style="height: 100%;">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Raphaël Seiler — Portfolio</title>
     <script>
       // Colour scheme before first paint (no light flash). Same rule and key as components/Layout.tsx:
@@ -12,6 +12,10 @@
         try { override = localStorage.getItem('theme-override'); } catch (e) {}
         var dark = override === 'dark' || (override !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
         if (dark) document.documentElement.classList.add('dark');
+        // Language of the document before first paint. Same key and default (German) as context/LanguageContext.tsx.
+        var lang = null;
+        try { lang = localStorage.getItem('lang'); } catch (e) {}
+        document.documentElement.lang = lang === 'en' ? 'en' : 'de';
       })();
     </script>
     <link rel="icon" href="src/assets/shared/RS_Logo.png">
@@ -20,7 +24,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   </head>
 
-  <body style="height: 100%; margin: 0; padding: 0;">
+  <!-- The page colour is the body's (theme.css). Its fade on a theme change is the one the page root had while it
+       painted the colour: 0.5 s, like the text colours (components/Layout.tsx). -->
+  <body style="height: 100%; margin: 0; padding: 0; transition: background-color 0.5s cubic-bezier(0.4, 0, 0.2, 1);">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

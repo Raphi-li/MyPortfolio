@@ -9,16 +9,28 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
+// Key and default (German) are mirrored by the inline script in index.html, which sets <html lang> before paint.
+const LANG_KEY = 'lang';
+
+function readStoredLanguage(): Language {
+  try {
+    return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'de';
+  } catch {
+    return 'de'; // storage blocked (private mode)
+  }
+}
+
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLang] = useState<Language>(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('lang') as Language || 'de';
-    }
-    return 'de';
-  });
+  const [lang, setLang] = useState<Language>(readStoredLanguage);
 
   useEffect(() => {
-    localStorage.setItem('lang', lang);
+    // The document language follows the chosen language (WCAG 3.1.1).
+    document.documentElement.lang = lang;
+    try {
+      localStorage.setItem(LANG_KEY, lang);
+    } catch {
+      /* the choice then only lasts until the page is left */
+    }
   }, [lang]);
 
   return (

@@ -14,6 +14,6 @@ export const meta: ProjectMeta = {
   color: "#C8102E",
   stats: [
     { de: "3. Platz Design Festival", en: "3rd place Design Festival" },
-    { de: "Young Innovators nominiert", en: "Young Innovators nominee" },
+    { de: "3. Platz Young Innovators", en: "3rd place Young Innovators" },
   ],
 };

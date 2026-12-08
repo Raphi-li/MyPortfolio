@@ -355,10 +355,15 @@ export async function createCharacterEngine(
 
   const placement: Placement = { x: 0, feetY: 0, height: 300, yaw: 0 };
   let placementSet = false;
+  /** Drawn this many px lower than the placement (see `setSink`). */
+  let sink = 0;
   let tweens: { from: Placement | null; to: Partial<Placement>; start: number; options: TweenOptions }[] = [];
+  /** A walk along a straight line to (x, feetY); `ux`, `uy`: its direction. Without `feetY` it is horizontal. */
   let travel: {
-    target: number;
-    dir: number;
+    x: number;
+    feetY?: number;
+    ux: number;
+    uy: number;
     arrive: "idle" | "keep";
     stopping: boolean;
     onSlowing?: () => void;
@@ -373,6 +378,10 @@ export async function createCharacterEngine(
   let cssWidth = 0;
   let cssHeight = 0;
   let pixelRatio = 1;
+
+  /** A walk owns x, and feetY when it has a target for it: placing or tweening one of those ends the walk. */
+  const endsTravel = (p: Partial<Placement>) =>
+    travel !== null && (p.x !== undefined || (p.feetY !== undefined && travel.feetY !== undefined));
 
   const tickListeners = new Set<(dt: number, time: number) => void>();
   let timers: { at: number; fn: () => void }[] = [];
@@ -510,7 +519,8 @@ export async function createCharacterEngine(
       // follows the weight while Idle <-> Walk cross-fade, which keeps the feet as planted as a blend allows.
       const t = travel;
       const speed = walkSpeed();
-      const remaining = (t.target - placement.x) * t.dir;
+      const remaining =
+        (t.x - placement.x) * t.ux + (t.feetY === undefined ? 0 : (t.feetY - placement.feetY) * t.uy);
       if (!t.stopping && t.arrive === "idle" && remaining <= speed * BASE_FADE * 0.5) {
         t.stopping = true;
         setBase("idle", { fade: BASE_FADE });
@@ -518,11 +528,13 @@ export async function createCharacterEngine(
       }
       const dx = speed * walkWeight() * dt;
       if (dx >= remaining || (t.stopping && current === "idle" && time >= baseFadeUntil)) {
-        placement.x = t.target;
+        placement.x = t.x;
+        if (t.feetY !== undefined) placement.feetY = t.feetY;
         travel = null;
         t.onArrive?.();
       } else {
-        placement.x += t.dir * dx;
+        placement.x += t.ux * dx;
+        if (t.feetY !== undefined) placement.feetY += t.uy * dx;
       }
     }
 
@@ -541,7 +553,7 @@ export async function createCharacterEngine(
       cssWidth,
       cssHeight,
       cssWidth / 2 - placement.x,
-      cssHeight / 2 - (placement.feetY - CAMERA_HEIGHT * pxPerMetre),
+      cssHeight / 2 - (placement.feetY + sink - CAMERA_HEIGHT * pxPerMetre),
       cssWidth,
       cssHeight,
     );
@@ -682,14 +694,17 @@ export async function createCharacterEngine(
     setPlacement(p) {
       placementSet = true;
       releaseFields(Object.keys(p));
-      if (p.x !== undefined) travel = null;
+      if (endsTravel(p)) travel = null;
       Object.assign(placement, p);
     },
-    getPlacement: () => ({ ...placement }),
+    getPlacement: () => ({ ...placement, feetY: placement.feetY + sink }),
+    setSink(px) {
+      sink = px;
+    },
     tweenPlacement(to, o) {
       placementSet = true;
       releaseFields(Object.keys(to));
-      if (to.x !== undefined) travel = null;
+      if (endsTravel(to)) travel = null;
       tweens.push({ from: null, to: { ...to }, start: time + (o.delay ?? 0), options: o });
     },
 
@@ -699,10 +714,15 @@ export async function createCharacterEngine(
     walkTo(x, o = {}) {
       if (disposed) return;
       placementSet = true;
-      releaseFields(["x"]);
+      releaseFields(o.feetY === undefined ? ["x"] : ["x", "feetY"]);
+      const dx = x - placement.x;
+      const dy = o.feetY === undefined ? 0 : o.feetY - placement.feetY;
+      const length = Math.hypot(dx, dy);
       travel = {
-        target: x,
-        dir: x >= placement.x ? 1 : -1,
+        x,
+        feetY: o.feetY,
+        ux: length > 0 ? dx / length : 1,
+        uy: length > 0 ? dy / length : 0,
         arrive: o.arrive ?? "idle",
         stopping: false,
         onSlowing: o.onSlowing,

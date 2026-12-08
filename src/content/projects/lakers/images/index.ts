@@ -1,4 +1,5 @@
-import festival from "./festival-2026.webp";
+import festivalAward from "./digital-design-festival-2026.webp";
+import youngInnovatorsAward from "./young-innovators-award-2026.webp";
 import logo from "./logo.webp";
 import type { ProjectImages } from "../../types";
 
@@ -11,4 +12,6 @@ export const images: ProjectImages = {
   gallery: [logo],
 };
 
-export const festivalPhoto = festival;
+// Award photos for the home Awards section (680 x 454, 3:2, small print on cheque/badges not legible).
+export const festivalAwardPhoto = festivalAward;
+export const youngInnovatorsAwardPhoto = youngInnovatorsAward;

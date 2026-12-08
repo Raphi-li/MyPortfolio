@@ -1,4 +1,4 @@
-import { PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { CSSProperties, PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   AnimatePresence,
@@ -74,9 +74,11 @@ function Icon({
 
   // Fisheye: at rest the icons shrink towards the edge, while hovering the
   // icon under the pointer grows and its neighbours make room.
+  // Under reduced motion the icons keep their resting size (nothing reacts to the pointer). The resting size is
+  // also what keeps the outermost icon inside a phone window: at full size it reached past the right edge.
   const scaleTarget = useTransform([mx, my, active], ([px, py, a]: number[]) => {
-    if (reduceMotion) return 1;
     const rest = 1.05 - 0.3 * Math.min(1, Math.hypot(x, y) / maxDistance) ** 2;
+    if (reduceMotion) return rest;
     const d = Math.hypot(x - px, y - py);
     const hover = 0.8 + 0.8 * Math.exp(-((d / (0.55 * step)) ** 2));
     return rest + (hover - rest) * a;
@@ -120,7 +122,12 @@ function Icon({
         onPointerEnter={() => onHover(bubble, x, y)}
         onFocus={() => onHover(bubble, x, y)}
         onBlur={() => onHover(null)}
-        className={`block w-full h-full rounded-full overflow-hidden shadow-[0_8px_24px_-8px_rgba(0,0,0,0.35)] ring-1 ring-black/5 dark:ring-white/10 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#0066cc] ${
+        // A focused app grows to 1.6 × its size after the browser has scrolled it into view, so its scroll margins
+        // (clear of the top fade and the menu pill, see theme.css) include that growth.
+        style={{ "--app-grow": `${Math.ceil(size * 0.43)}px` } as CSSProperties}
+        // outline-hidden (not outline-none) keeps an outline in forced-colours mode, where the ring (a box shadow)
+        // is dropped; the dark: repeat of the ring colour is needed because dark:ring-white/10 would win otherwise.
+        className={`scroll-mt-[calc(var(--top-fade-height-mobile)+var(--app-grow))] scroll-mb-[calc(var(--pill-height-mobile)+var(--pill-bottom-mobile)+16px+var(--app-grow))] lg:scroll-mt-[calc(var(--top-fade-height)+var(--app-grow))] lg:scroll-mb-[calc(var(--pill-height)+var(--pill-bottom)+16px+var(--app-grow))] block w-full h-full rounded-full overflow-hidden shadow-[0_8px_24px_-8px_rgba(0,0,0,0.35)] ring-1 ring-black/5 dark:ring-white/10 focus:outline-hidden focus-visible:ring-4 focus-visible:ring-[#0066cc] dark:focus-visible:ring-[#0066cc] ${
           bubble.contain ? "bg-white" : "bg-[#e8e8ed] dark:bg-[#2c2c2e]"
         }`}
       >
@@ -234,8 +241,9 @@ export function WatchGrid() {
           ))}
       </div>
 
-      {/* Caption for the hovered app */}
-      <div className="h-16 mt-6 text-center" aria-live="polite">
+      {/* Caption for the hovered app. Not a live region: it repeats the name of the focused link, which screen
+          readers announce anyway. */}
+      <div className="h-16 mt-6 text-center">
         <AnimatePresence mode="wait">
           {hovered ? (
             <motion.div
