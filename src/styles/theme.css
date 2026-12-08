@@ -365,3 +365,397 @@
     min-width: 32px;
   }
 }
+
+/* ==========================================================================
+   One-pager: Liquid Glass pills, floating logo, top fade, section glows
+   New tokens only (approved with the one-pager design, 2026-12-07). Suffixes follow the scheme above:
+   `-mobile` = value below the `lg` breakpoint (1024 px, the "phone rule"), `-dark` = dark theme.
+   Tokens built on --background / --border follow the theme by themselves.
+   ========================================================================== */
+:root {
+  /* Glass recipe (menu pill, switch pill): Liquid Glass = a clear, refracting rim around a frosted core.
+     The core carries the titles: backdrop blurred by --glass-blur under a wash of the page colour (--glass-tint).
+     The rim is colourless (sheen) with three inset highlights (edge); in Chromium it also bends the backdrop
+     (src/app/components/shell/liquidGlass.ts reads --glass-rim-*, --glass-blur and --glass-saturation). */
+  --glass-tint-opacity: 0.72; /* page colour at 72 % keeps pill titles >= 4.5:1 over any content, active capsule included */
+  --glass-blur: 20px;
+  --glass-tint: color-mix(in srgb, var(--background) calc(var(--glass-tint-opacity) * 100%), transparent);
+  --glass-border: var(--border); /* 1 px hairline drawn inside the pill */
+  --glass-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  --glass-saturation: 1.4; /* of the backdrop seen through the glass; plain number, 1 = unchanged */
+  --glass-rim-width: 3px; /* clear band along the edge */
+  --glass-rim-feather: 6px; /* transition from the rim to the full core (wash + blur) */
+  --glass-sheen-top: rgba(255, 255, 255, 0.06); /* near-transparent tint of the rim, top … */
+  --glass-sheen-bottom: rgba(179, 179, 179, 0.06); /* … to bottom; the same in both themes */
+  --glass-edge-top: rgba(255, 255, 255, 0.55); /* highlight along the upper edge */
+  --glass-edge-top-dark: rgba(255, 255, 255, 0.34);
+  --glass-edge-line: rgba(255, 255, 255, 0.12); /* faint inner line all around */
+  --glass-edge-line-dark: rgba(255, 255, 255, 0.08);
+  --glass-edge-bottom: rgba(255, 255, 255, 0.06); /* reflection along the lower edge */
+  --glass-edge-bottom-dark: rgba(255, 255, 255, 0.05);
+
+  /* Menu pill (desktop sizes raised on Raphi's request, 2026-12-07: "way bigger") */
+  --pill-height: 56px;
+  --pill-height-mobile: 44px;
+  --pill-item-height: 48px;
+  --pill-item-height-mobile: 36px;
+  --pill-item-padding: 20px; /* side padding of a title */
+  --pill-item-padding-mobile: 12px;
+  --pill-font-size: 16px;
+  --pill-font-size-mobile: 12px;
+  --pill-bottom: 48px; /* keeps the pill's centre 76 px above the window edge, as with the 36 px pill */
+  --pill-bottom-mobile: max(16px, env(safe-area-inset-bottom, 0px));
+  --pill-left-mobile: 24px; /* phones: pill sits bottom left on the content column edge, like the switch pill */
+  --pill-footer-gap: 16px; /* the pill never lies over the footer: it stops this far above its upper edge */
+
+  /* Switch pill (theme + language); sideways it sits on the edge of the content column */
+  --switch-top: 50px;
+  --switch-top-mobile: calc(11px + env(safe-area-inset-top, 0px));
+  /* Desktop: distance of the switch pill from the right window edge – on the line of the character's pause button
+     (60 px at 1440). Raphi, 2026-12-08: further in than the Figma 24 px, further out than the content column. */
+  --switch-right: clamp(40px, 4.2vw, 80px);
+  --switch-button-size: 36px;
+  --switch-padding: 5px; /* 4 px + the 1 px inside hairline */
+
+  /* Floating RS logo */
+  --logo-width: 40px;
+  --logo-height: 35px;
+  --logo-top: 56px;
+  --logo-width-mobile: 32px;
+  --logo-height-mobile: 28px;
+  --logo-top-mobile: calc(20px + env(safe-area-inset-top, 0px));
+
+  /* Top fade under the logo: page colour -> transparent */
+  --top-fade-height: 140px;
+  --top-fade-height-mobile: 120px;
+  --top-fade-hold-stop: 62%; /* the fade is still (almost) opaque down to here … */
+  --top-fade-hold-opacity: 0.96; /* … at this opacity, then runs out to 0 */
+  /* Where a section heading lands below the fixed logo after an anchor jump (frames D2–D7 / M2–M7). */
+  --top-fade-anchor-offset: 150px;
+  --top-fade-anchor-offset-mobile: 100px;
+
+  /* Card radius (28 px was a literal on the site) */
+  --radius-card: 28px;
+
+  /* Section glows: one radial colour glow per section (same hues in light and dark) */
+  --glow-color-top: #f4c300; /* yellow – SPRYTE accent */
+  --glow-color-projects: #ff6600; /* orange – Migros accent */
+  --glow-color-me: #e5458f; /* pink – end of the statement gradient */
+  --glow-color-awards: #ff9f0a; /* amber – the site's award colour */
+  --glow-color-experience: #0071e3; /* blue – site blue */
+  --glow-color-hobbies: #2e9b57; /* green – Helvetic Fishing accent */
+  --glow-color-contact: #bf5af2; /* purple – glow of the former Contact page */
+
+  /* Peak alpha per section (centre of the glow) */
+  --glow-peak-top: 0.22;
+  --glow-peak-projects: 0.42;
+  --glow-peak-me: 0.18;
+  --glow-peak-awards: 0.2;
+  --glow-peak-experience: 0.38;
+  --glow-peak-hobbies: 0.42;
+  --glow-peak-contact: 0.4;
+
+  /* Two strength levels = the highest peak a section of that level may use.
+     soft: text sits directly on the glow · strong: an object (grid, windows, prints, message window) sits on it. */
+  --glow-cap-soft: 0.22;
+  --glow-cap-strong: 0.42;
+  --glow-cap-soft-dark: 0.18;
+  --glow-cap-strong-dark: 0.36;
+
+  /* Shape, same for all: peak at the centre, 0.32 × peak at 45 % of the radius, transparent at 80 % */
+  --glow-stop-peak: 0%;
+  --glow-stop-mid: 45%;
+  --glow-stop-end: 80%;
+  --glow-mid-factor: 0.32;
+}
+
+.dark {
+  --glass-edge-top: var(--glass-edge-top-dark);
+  --glass-edge-line: var(--glass-edge-line-dark);
+  --glass-edge-bottom: var(--glass-edge-bottom-dark);
+}
+
+@layer components {
+  /* Glass recipe. Layout (size, padding, position) is set by the component that uses it.
+     Two layers: this CSS (sheen, rim highlights, wash, plain blur) and, in Chromium only, the refraction filter that
+     shell/liquidGlass.ts sets as an inline backdrop-filter. Without it the plain blur below is the whole glass.
+     Children of a pill paint no opaque surface (active capsule, hover fill: translucent). */
+  .glass-pill {
+    position: relative;
+    isolation: isolate;
+    border-radius: 9999px;
+    background-image: linear-gradient(180deg, var(--glass-sheen-top), var(--glass-sheen-bottom));
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+    box-shadow:
+      inset 0 0 0 1px var(--glass-border),
+      inset 0 2px 0 0 var(--glass-edge-top),
+      inset 0 0 0 2px var(--glass-edge-line),
+      inset 0 -2px 0 0 var(--glass-edge-bottom),
+      var(--glass-shadow);
+  }
+
+  /* The wash under the titles: page colour, full strength from rim + feather inwards, fading out towards the rim
+     (the soft edge is a shadow of the same colour). Behind the pill's children, above its own sheen. */
+  .glass-pill::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: calc(var(--glass-rim-width) + var(--glass-rim-feather));
+    border-radius: inherit;
+    background-color: var(--glass-tint);
+    box-shadow: 0 0 var(--glass-rim-feather) calc(var(--glass-rim-feather) / 2) var(--glass-tint);
+    pointer-events: none;
+  }
+
+  /* Without color-mix() there is no translucent wash: opaque pill in the page colour. */
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .glass-pill {
+      background-image: none;
+      background-color: var(--background);
+    }
+  }
+
+  /* Readability layer under the floating logo. Position (fixed, top, z-index) is set by the shell. */
+  .top-fade {
+    height: var(--top-fade-height-mobile);
+    pointer-events: none;
+    background-image: linear-gradient(to bottom, var(--background), transparent);
+    background-image: linear-gradient(
+      to bottom,
+      var(--background) 0%,
+      color-mix(in srgb, var(--background) calc(var(--top-fade-hold-opacity) * 100%), transparent)
+        var(--top-fade-hold-stop),
+      color-mix(in srgb, var(--background) 0%, transparent) 100%
+    );
+  }
+
+  /* Section glow – rendered by <Section> only (src/app/components/onepager/Section.tsx).
+     The element is the glow box; centre and radii are fractions of that box. It never leaves the section
+     sideways (no horizontal scrolling), is decorative and never catches the pointer.
+     Values below `lg`: soft = centre x 50 %, radius x 120 %; strong = centre x 50 %, radius x 90 %,
+     centre y behind the section's main element (Figma page component, mobile). */
+  .section-glow {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    --_cap: var(--glow-cap-soft);
+    --_alpha: min(var(--_peak, 0), var(--_cap));
+    background-repeat: no-repeat;
+    background-image: radial-gradient(
+      ellipse var(--_rx, 50%) var(--_ry, 50%) at var(--_cx, 50%) var(--_cy, 50%),
+      color-mix(in srgb, var(--_color, transparent) calc(var(--_alpha) * 100%), transparent) var(--glow-stop-peak),
+      color-mix(in srgb, var(--_color, transparent) calc(var(--_alpha) * var(--glow-mid-factor) * 100%), transparent)
+        var(--glow-stop-mid),
+      color-mix(in srgb, var(--_color, transparent) 0%, transparent) var(--glow-stop-end)
+    );
+  }
+
+  .dark .section-glow {
+    --_cap: var(--glow-cap-soft-dark);
+  }
+
+  .section-glow:is([data-glow="projects"], [data-glow="experience"], [data-glow="hobbies"], [data-glow="contact"]) {
+    --_cap: var(--glow-cap-strong);
+  }
+
+  .dark .section-glow:is([data-glow="projects"], [data-glow="experience"], [data-glow="hobbies"], [data-glow="contact"]) {
+    --_cap: var(--glow-cap-strong-dark);
+  }
+
+  .section-glow[data-glow="top"] {
+    --_color: var(--glow-color-top);
+    --_peak: var(--glow-peak-top);
+    --_cx: 50%;
+    --_cy: 60%;
+    --_rx: 120%;
+    --_ry: 48%;
+  }
+
+  .section-glow[data-glow="projects"] {
+    --_color: var(--glow-color-projects);
+    --_peak: var(--glow-peak-projects);
+    --_cx: 50%;
+    --_cy: 58%;
+    --_rx: 90%;
+    --_ry: 40%;
+  }
+
+  .section-glow[data-glow="me"] {
+    --_color: var(--glow-color-me);
+    --_peak: var(--glow-peak-me);
+    --_cx: 50%;
+    --_cy: 56%;
+    --_rx: 120%;
+    --_ry: 50%;
+  }
+
+  .section-glow[data-glow="awards"] {
+    --_color: var(--glow-color-awards);
+    --_peak: var(--glow-peak-awards);
+    --_cx: 50%;
+    --_cy: 55%;
+    --_rx: 120%;
+    --_ry: 50%;
+  }
+
+  .section-glow[data-glow="experience"] {
+    --_color: var(--glow-color-experience);
+    --_peak: var(--glow-peak-experience);
+    --_cx: 50%;
+    --_cy: 58%;
+    --_rx: 90%;
+    --_ry: 38%;
+  }
+
+  .section-glow[data-glow="hobbies"] {
+    --_color: var(--glow-color-hobbies);
+    --_peak: var(--glow-peak-hobbies);
+    --_cx: 50%;
+    --_cy: 50%;
+    --_rx: 90%;
+    --_ry: 50%;
+  }
+
+  .section-glow[data-glow="contact"] {
+    --_color: var(--glow-color-contact);
+    --_peak: var(--glow-peak-contact);
+    --_cx: 50%;
+    --_cy: 70%;
+    --_rx: 90%;
+    --_ry: 30%;
+  }
+
+  /* Desktop rule: from `lg` (1024 px) up */
+  @media (min-width: 64rem) {
+    .top-fade {
+      height: var(--top-fade-height);
+    }
+
+    .section-glow[data-glow="top"] {
+      --_cx: 60%;
+      --_cy: 55%;
+      --_rx: 80%;
+      --_ry: 55%;
+    }
+
+    .section-glow[data-glow="projects"] {
+      --_cx: 50%;
+      --_cy: 56%;
+      --_rx: 45%;
+      --_ry: 46%;
+    }
+
+    .section-glow[data-glow="me"] {
+      --_cx: 42%;
+      --_cy: 55%;
+      --_rx: 70%;
+      --_ry: 55%;
+    }
+
+    .section-glow[data-glow="awards"] {
+      --_cx: 42%;
+      --_cy: 55%;
+      --_rx: 70%;
+      --_ry: 50%;
+    }
+
+    .section-glow[data-glow="experience"] {
+      --_cx: 44%;
+      --_cy: 62%;
+      --_rx: 55%;
+      --_ry: 42%;
+    }
+
+    .section-glow[data-glow="hobbies"] {
+      --_cx: 41%;
+      --_cy: 50%;
+      --_rx: 45%;
+      --_ry: 50%;
+    }
+
+    .section-glow[data-glow="contact"] {
+      --_cx: 33%;
+      --_cy: 60%;
+      --_rx: 50%;
+      --_ry: 42%;
+    }
+  }
+
+  /* Keyboard focus is never hidden under the top fade or the menu pill (WCAG 2.4.11): when the browser scrolls a
+     focused control into view (Tab, Shift+Tab, focus moved by script), it keeps it clear of the fade above and of
+     the pill below. Only page content (main, footer): the shell's fixed / sticky controls (pills, logo, pause button)
+     must not ask for a margin – the page would scroll under them without bringing them any closer.
+     :where() keeps the specificity low; the anchor offsets of Section / SectionHeading (utilities) are not affected. */
+  :where(main, footer) :where(a, button, input, textarea, select, [tabindex="0"]):focus-visible {
+    scroll-margin-top: var(--top-fade-height-mobile);
+    scroll-margin-bottom: calc(var(--pill-height-mobile) + var(--pill-bottom-mobile) + 16px);
+  }
+
+  @media (min-width: 64rem) {
+    :where(main, footer) :where(a, button, input, textarea, select, [tabindex="0"]):focus-visible {
+      scroll-margin-top: var(--top-fade-height);
+      scroll-margin-bottom: calc(var(--pill-height) + var(--pill-bottom) + 16px);
+    }
+  }
+
+  /* More contrast: the pill edge becomes a full-strength line (the text tokens above go to black / white too). */
+  @media (prefers-contrast: more) {
+    .glass-pill {
+      box-shadow:
+        inset 0 0 0 1px currentColor,
+        var(--glass-shadow);
+    }
+  }
+
+  /* Reduced transparency: no glows, pills opaque without blur. */
+  @media (prefers-reduced-transparency: reduce) {
+    .section-glow {
+      display: none;
+    }
+
+    .glass-pill {
+      background-image: none;
+      background-color: var(--background);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      box-shadow:
+        inset 0 0 0 1px var(--glass-border),
+        var(--glass-shadow);
+    }
+
+    .glass-pill::before {
+      display: none;
+    }
+  }
+
+  /* Forced colours: no glows; pill and fade opaque in the page colour (the browser swaps every author colour for
+     the system palette here but keeps its alpha, so the fills must be opaque); the pill edge becomes a real line
+     because box shadows are dropped; gradients are dropped too, so the fade is cut out with a mask instead. */
+  @media (forced-colors: active) {
+    .section-glow {
+      display: none;
+    }
+
+    .glass-pill {
+      background-image: none;
+      background-color: var(--background);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      outline: 1px solid currentColor;
+      outline-offset: -1px;
+    }
+
+    .glass-pill::before {
+      display: none;
+    }
+
+    .top-fade {
+      background-image: none;
+      background-color: var(--background);
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 var(--top-fade-hold-stop), transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 var(--top-fade-hold-stop), transparent 100%);
+    }
+  }
+}

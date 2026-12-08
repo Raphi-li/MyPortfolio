@@ -1,12 +1,16 @@
-import { useState, useEffect } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
-import { motion, AnimatePresence } from 'motion/react';
-import { Menu, X, Moon, Sun } from 'lucide-react';
-import logoImg from '../../assets/shared/RS_Logo.png';
-import { ImageWithFallback } from './ImageWithFallback';
-import LineWaves from './LineWaves';
+import { useState, useEffect, useLayoutEffect } from 'react';
+import type { MouseEvent } from 'react';
+import { NavLink, useLocation, useMatches, useOutlet } from 'react-router';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { translations } from '../translations';
 import { useLanguage } from '../context/LanguageContext';
+import { FloatingLogo } from './shell/FloatingLogo';
+import { SwitchPill } from './shell/SwitchPill';
+import { MenuPill } from './shell/MenuPill';
+import type { MenuPillItem } from './shell/MenuPill';
+import { HOME_ROUTE_ID, MENU_OF_SECTION, PROJECT_ROUTE_ID, sectionPath } from './shell/sections';
+import type { MenuKey } from './shell/sections';
+import { useActiveSection, useScrolled } from './shell/useScrollSpy';
 
 type Theme = 'light' | 'dark';
 
@@ -33,14 +37,33 @@ function storeThemeOverride(theme: Theme | null) {
   }
 }
 
+/** A page other than the one-pager starts at its top. (The one-pager places itself, see shell/useSectionRouting.) */
+function StartAtTop() {
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
+  return null;
+}
+
+/**
+ * The shell of every page. Nothing here is a header any more: the logo, the two glass pills and the fade under the
+ * logo are fixed layers over the page.
+ *
+ * Layers, bottom to top: page content (auto) · top fade z-20 · 3D character z-30 (inside <main>) · menu pill
+ * (sticky) and switch pill z-40 · logo z-50 · skip link. For the character to sit between the fade and the pills, <main> and the
+ * page-transition wrapper must not form a stacking context: no z-index, no transform, no overflow clipping, and
+ * opacity 1 at rest (the wrapper is only translucent during the 0.3 s fade between two pages).
+ */
 export function Layout() {
   const { lang, setLang } = useLanguage();
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const [themeOverride, setThemeOverride] = useState<Theme | null>(readThemeOverride);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia(SYSTEM_DARK).matches);
   const isDark = themeOverride ? themeOverride === 'dark' : systemDark;
   const location = useLocation();
+  const matches = useMatches();
+  const outlet = useOutlet();
+  const reduceMotion = useReducedMotion();
+  const scrolled = useScrolled();
 
   useEffect(() => {
     // Earlier versions wrote the theme on every visit, which pinned returning visitors to it.
@@ -59,6 +82,12 @@ export function Layout() {
     document.documentElement.classList.toggle('dark', isDark);
   }, [isDark]);
 
+  // Scroll positions are set by the pages themselves (one-pager: shell/useSectionRouting, other pages: their top).
+  // The browser's own restoring on back / forward would move the old page while it still fades out.
+  useLayoutEffect(() => {
+    window.history.scrollRestoration = 'manual';
+  }, []);
+
   const toggleTheme = () => {
     const next: Theme = isDark ? 'light' : 'dark';
     // Back on what the system has: drop the override, the site follows the system again.
@@ -67,238 +96,107 @@ export function Layout() {
     storeThemeOverride(override);
   };
   const toggleLang = () => setLang(lang === 'de' ? 'en' : 'de');
-  const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
   const t = translations[lang];
 
-  useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  // Which page is shown. All paths of the one-pager (`/`, `/projects`, `/contact`, …) are one route and one page:
+  // moving between them must not remount it (the 3D character would load again).
+  const routeId = matches[matches.length - 1]?.id;
+  const isHome = routeId === HOME_ROUTE_ID;
+  const pageKey = isHome ? HOME_ROUTE_ID : location.pathname;
 
-  // Scroll to top on route change
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [location.pathname]);
-
-  const navLinks = [
-    { name: t.nav.ich, path: '/' },
-    { name: t.nav.projekte, path: '/projects' },
-    { name: t.nav.werdegang, path: '/experience' },
-    { name: t.nav.kontakt, path: '/contact' }
+  // Menu pill. Home page: the title of the section being read (none on the hero). Case-study page: "Projects",
+  // the part of the site it belongs to. Accessibility page: none.
+  const activeSection = useActiveSection(isHome);
+  const activeTitle: MenuKey | null = isHome
+    ? activeSection && MENU_OF_SECTION[activeSection]
+    : routeId === PROJECT_ROUTE_ID
+      ? 'projects'
+      : null;
+  const menuItems: MenuPillItem[] = [
+    { key: 'projects', label: t.nav.projekte, to: sectionPath('projects') },
+    { key: 'me', label: t.nav.ich, to: sectionPath('me') },
+    { key: 'contact', label: t.nav.kontakt, to: sectionPath('contact') },
   ];
+
+  // The site runs on a hash router: following "#main-content" would be read as a route. Move focus and scroll here.
+  const skipToContent = (event: MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    const main = document.getElementById('main-content');
+    if (!main) return;
+    main.focus({ preventScroll: true });
+    main.scrollIntoView({ behavior: 'instant', block: 'start' });
+  };
 
   return (
     <div className="min-h-screen bg-[#ffffff] dark:bg-[#000000] text-[#1d1d1f] dark:text-[#f5f5f7] flex flex-col relative transition-colors duration-500">
       {/* Skip Link for keyboard users - WCAG 2.2 */}
-      <a href="#main-content" className="skip-link">
-        Skip to main content
+      <a href="#main-content" className="skip-link" onClick={skipToContent}>
+        {t.nav.skipToContent}
       </a>
 
-      {/* Subtle gradient background */}
-      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-[#f5f5f7]/50 to-transparent dark:from-[#1d1d1f]/30 dark:to-transparent" />
-      </div>
+      {/* Fixed layers. In the DOM before <main>, so keyboard users reach logo, switches and menu first. */}
+      <FloatingLogo label={t.nav.home} />
+      <SwitchPill
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
+        themeLabel={isDark ? t.nav.lightMode : t.nav.darkMode}
+        lang={lang}
+        onToggleLang={toggleLang}
+        langLabel={lang === 'de' ? t.nav.switchToEnglish : t.nav.switchToGerman}
+      />
 
-      {/* LineWaves background effect */}
-      <div className="fixed inset-0 z-[1] pointer-events-none opacity-30 dark:opacity-20">
-        <LineWaves
-          speed={0.1}
-          innerLineCount={32.0}
-          outerLineCount={36.0}
-          warpIntensity={1.0}
-          rotation={-45}
-          edgeFadeWidth={0.1}
-          colorCycleSpeed={0.3}
-          brightness={isDark ? 0.03 : 0.05}
-          color1="#1d1d1f"
-          color2="#86868b"
-          color3="#a1a1a6"
-          enableMouseInteraction={true}
-          mouseInfluence={0.3}
-          containerClassName="pointer-events-none"
+      {/* The page above the footer. The menu comes first in the DOM (keyboard order) but is laid out after <main>
+          (`order`), at the end of this box, where `position: sticky` holds it at the bottom of the window – and lets
+          it ride up with the footer's upper edge at the page end. Static, no stacking context. */}
+      <div className="flex flex-grow flex-col">
+        <MenuPill
+          label={t.nav.mainNavigation}
+          items={menuItems}
+          active={activeTitle}
+          current={isHome ? 'location' : 'true'}
         />
+
+        {/* Fade from the page colour under the logo, so the logo stays readable over scrolling content.
+            Hidden while the page is at its top. */}
+        <div
+          aria-hidden="true"
+          className={`top-fade fixed inset-x-0 top-0 z-20 transition-opacity duration-300 ${
+            scrolled ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+
+        {/* `relative` without z-index: the positioned ancestor the character stage covers, but no stacking context.
+            tabIndex -1: target of the skip link. */}
+        <main id="main-content" role="main" tabIndex={-1} className="relative order-1 flex-grow outline-none">
+          <AnimatePresence mode="wait">
+            {/* `outlet` is the element of the page that was matched in THIS render; while a page fades out,
+                AnimatePresence keeps its old element, so the old page stays as it was and the new one mounts once. */}
+            <motion.div
+              key={pageKey}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: reduceMotion ? 0 : 0.3 }}
+            >
+              {!isHome && <StartAtTop />}
+              {outlet}
+            </motion.div>
+          </AnimatePresence>
+        </main>
       </div>
 
-      <header
-        role="banner"
-        className={`fixed top-0 w-full z-50 transition-all duration-300 ${
-          scrolled || isMenuOpen
-            ? 'bg-white/80 dark:bg-black/80 backdrop-blur-xl shadow-sm'
-            : 'bg-transparent'
-        }`}
-      >
-        <div className="max-w-6xl mx-auto px-6 md:px-12">
-          <div className="flex justify-between items-center h-14">
-            {/* Logo */}
-            <NavLink
-              to="/"
-              className="flex items-center hover:opacity-60 transition-opacity focus:outline-none focus:ring-2 focus:ring-[#0066cc] rounded-lg p-1"
-              aria-label={t.nav.home}
-            >
-              <ImageWithFallback src={logoImg} alt="Raphi Logo" className="h-6 w-auto dark:invert" />
-            </NavLink>
-
-            {/* Desktop Nav */}
-            <nav role="navigation" aria-label="Main navigation" className="hidden md:flex items-center">
-              <ul className="flex items-center space-x-1">
-                {navLinks.map((link) => (
-                  <li key={link.name}>
-                    <NavLink
-                      to={link.path}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                        // Navigate programmatically
-                        window.location.hash = link.path;
-                      }}
-                      className={({ isActive }) =>
-                        `relative px-4 py-2 text-sm font-medium transition-colors rounded-full focus:outline-none focus:ring-2 focus:ring-[#0066cc] ${
-                          isActive
-                            ? 'text-[#1d1d1f] dark:text-[#f5f5f7] bg-[#f5f5f7] dark:bg-[#1d1d1f]'
-                            : 'text-[#5e5e63] hover:text-[#1d1d1f] dark:text-[#b8b8b8] dark:hover:text-[#f5f5f7] hover:bg-[#f5f5f7]/50 dark:hover:bg-[#1d1d1f]/50'
-                        }`
-                      }
-                    >
-                      {link.name}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-
-              {/* Divider */}
-              <div className="w-px h-6 mx-4 bg-[#d2d2d7] dark:bg-[#424245]" aria-hidden="true" />
-
-              {/* Theme and Language Toggle */}
-              <div className="flex items-center space-x-1">
-                <button
-                  onClick={toggleTheme}
-                  className="flex items-center justify-center w-9 h-9 rounded-full hover:bg-[#f5f5f7] dark:hover:bg-[#1d1d1f] transition-colors text-[#5e5e63] dark:text-[#b8b8b8] focus:outline-none focus:ring-2 focus:ring-[#0066cc]"
-                  aria-label={isDark ? t.nav.lightMode : t.nav.darkMode}
-                >
-                  {isDark ? <Sun size={18} strokeWidth={2} /> : <Moon size={18} strokeWidth={2} />}
-                </button>
-                <button
-                  onClick={toggleLang}
-                  className="flex items-center justify-center w-9 h-9 rounded-full bg-[#f5f5f7] dark:bg-[#1d1d1f] text-xs font-semibold transition-colors text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0066cc]"
-                  aria-label={lang === 'de' ? t.nav.switchToEnglish : t.nav.switchToGerman}
-                >
-                  {lang === 'de' ? 'DE' : 'EN'}
-                </button>
-              </div>
-            </nav>
-
-            {/* Mobile Menu Button */}
-            <div className="md:hidden flex items-center space-x-2">
-              <button
-                onClick={toggleTheme}
-                className="flex items-center justify-center w-9 h-9 rounded-full hover:bg-[#f5f5f7] dark:hover:bg-[#1d1d1f] transition-colors text-[#5e5e63] dark:text-[#b8b8b8] focus:outline-none focus:ring-2 focus:ring-[#0066cc]"
-                aria-label={isDark ? t.nav.lightMode : t.nav.darkMode}
-              >
-                {isDark ? <Sun size={18} strokeWidth={2} /> : <Moon size={18} strokeWidth={2} />}
-              </button>
-              <button
-                onClick={toggleMenu}
-                className="flex items-center justify-center w-9 h-9 rounded-full hover:bg-[#f5f5f7] dark:hover:bg-[#1d1d1f] transition-colors text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0066cc]"
-                aria-label={isMenuOpen ? t.nav.closeMenu : t.nav.openMenu}
-                aria-expanded={isMenuOpen}
-                aria-controls="mobile-menu"
-              >
-                {isMenuOpen ? <X size={18} strokeWidth={2} /> : <Menu size={18} strokeWidth={2} />}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Mobile Nav Overlay */}
-        <AnimatePresence>
-          {isMenuOpen && (
-            <motion.div
-              id="mobile-menu"
-              role="navigation"
-              aria-label={t.nav.ich}
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-              className="fixed top-14 left-0 right-0 z-[55] bg-white/95 dark:bg-black/95 backdrop-blur-xl border-b border-[#d2d2d7] dark:border-[#424245] md:hidden"
-            >
-              <div className="px-6 py-8 flex flex-col space-y-2">
-                {navLinks.map((link, index) => (
-                  <motion.div
-                    key={link.name}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: index * 0.05 }}
-                  >
-                    <NavLink
-                      to={link.path}
-                      onClick={() => {
-                        setIsMenuOpen(false);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className={({ isActive }) =>
-                        `text-lg font-semibold tracking-tight transition-all duration-300 block py-3 px-4 rounded-xl ${
-                          isActive
-                            ? 'text-[#1d1d1f] dark:text-[#f5f5f7] bg-[#f5f5f7] dark:bg-[#1d1d1f]'
-                            : 'text-[#5e5e63] dark:text-[#b8b8b8] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] hover:bg-[#f5f5f7]/50 dark:hover:bg-[#1d1d1f]/50'
-                        }`
-                      }
-                    >
-                      {link.name}
-                    </NavLink>
-                  </motion.div>
-                ))}
-                <div className="pt-4 mt-4 border-t border-[#d2d2d7] dark:border-[#424245] flex items-center justify-between">
-                  <span className="text-sm text-[#5e5e63] dark:text-[#b8b8b8]">
-                    {t.nav.language}
-                  </span>
-                  <button
-                    onClick={() => {
-                      toggleLang();
-                      setIsMenuOpen(false);
-                    }}
-                    className="px-4 py-2 rounded-full bg-[#f5f5f7] dark:bg-[#1d1d1f] text-sm font-semibold transition-colors text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0066cc]"
-                    aria-label={lang === 'de' ? t.nav.switchToEnglish : t.nav.switchToGerman}
-                  >
-                    {lang === 'de' ? 'Deutsch' : 'English'}
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </header>
-
-      <main id="main-content" role="main" className="flex-grow pt-14 relative z-10">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={location.pathname}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <Outlet />
-          </motion.div>
-        </AnimatePresence>
-      </main>
-
-      <footer role="contentinfo" className="relative z-[20] py-12 flex flex-col items-center justify-center space-y-6 bg-[#f5f5f7] dark:bg-[#1d1d1f] border-t border-[#d2d2d7] dark:border-[#424245]">
-        <NavLink to="/" className="focus:outline-none focus:ring-2 focus:ring-[#0066cc] rounded-lg" aria-label={t.nav.home}>
-          <ImageWithFallback src={logoImg} alt="Raphi Logo" className="h-8 w-auto dark:invert opacity-50 hover:opacity-100 transition-opacity" />
-        </NavLink>
+      {/* No logo. The menu pill stops above the footer, so the footer needs no extra clearance: 48 px above the
+          copyright line, 32 px below the 44 px target of the Accessibility link (its text centred: 46 px to the edge). */}
+      <footer role="contentinfo" className="relative flex flex-col items-center justify-center space-y-6 pt-12 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] bg-[#f5f5f7] dark:bg-[#1d1d1f] border-t border-[#d2d2d7] dark:border-[#424245]">
         <div className="flex items-center space-x-6 text-xs text-[#5e5e63] dark:text-[#b8b8b8]">
           <span>© {new Date().getFullYear()} Raphaël Seiler</span>
           <span className="w-1 h-1 rounded-full bg-[#d2d2d7] dark:bg-[#424245]" aria-hidden="true" />
           <span>{t.footer.allRightsReserved}</span>
         </div>
-        <div className="flex items-center gap-6 mt-4">
+        <div className="flex items-center gap-6">
           <NavLink
             to="/accessibility"
-            className="text-xs text-[#5e5e63] dark:text-[#b8b8b8] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] transition-colors focus:outline-none focus:ring-2 focus:ring-[#0066cc] rounded-full px-3 py-1"
+            className="inline-flex items-center text-xs text-[#5e5e63] dark:text-[#b8b8b8] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#0066cc] rounded-full px-3 py-1"
           >
             {t.footer.accessibility}
           </NavLink>

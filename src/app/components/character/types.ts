@@ -54,6 +54,11 @@ export interface WalkToOptions {
   /** Playback speed of the walk cycle; the travel speed follows it. Default: unchanged. */
   timeScale?: number;
   /**
+   * Also move the sole line to this value: the character then travels along the straight line to (`x`, `feetY`),
+   * at `walkSpeed()` along that line. Default: the walk is horizontal and `feetY` is left alone.
+   */
+  feetY?: number;
+  /**
    * "idle": slow down into Idle and stop exactly on `x` (default).
    * "keep": arrive on `x` at full speed and keep walking on the spot – for a following `tweenPlacement`.
    */
@@ -79,7 +84,13 @@ export interface CharacterEngine {
 
   /** Place the character immediately. Cancels a running `tweenPlacement` / `walkTo` for the given fields. */
   setPlacement(placement: Partial<Placement>): void;
+  /** Where the character is drawn: the placement, with the sink added to `feetY`. */
   getPlacement(): Placement;
+  /**
+   * Draw the character this many px lower than its placement. A separate channel: tweens, walks and
+   * `setPlacement` do not touch it (the caller keeps it up to date, e.g. while the page scrolls).
+   */
+  setSink(px: number): void;
   /**
    * Move / scale / turn over time. Runs on engine time, so it pauses with the engine. Several tweens may run at
    * once on different fields; a new one takes its fields away from the older ones.
@@ -93,7 +104,7 @@ export interface CharacterEngine {
   getBase(): BaseState;
   /** Travel speed in px/s that keeps the feet planted: 0.3833 m/s x height x timeScale. */
   walkSpeed(timeScale?: number): number;
-  /** Walk horizontally to `x` at `walkSpeed()`. Sets the base state; the caller sets `yaw`. */
+  /** Walk to `x` (horizontally, or along a line with `feetY`) at `walkSpeed()`. Sets the base state; the caller sets `yaw`. */
   walkTo(x: number, options?: WalkToOptions): void;
   /** Stop a running `walkTo` where it is (the base state is left as it is). */
   stopTravel(): void;

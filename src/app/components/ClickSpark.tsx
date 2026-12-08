@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useCallback, useState } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 
 interface ClickSparkProps {
   sparkColor?: string;
@@ -19,6 +19,33 @@ interface Spark {
   startTime: number;
 }
 
+/** `disableOnMobile` switches the sparks off below this window width. */
+const MOBILE_BELOW_PX = 768;
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+function ease(t: number, easing: ClickSparkProps['easing']): number {
+  switch (easing) {
+    case 'linear':
+      return t;
+    case 'ease-in':
+      return t * t;
+    case 'ease-in-out':
+      return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+    default:
+      return t * (2 - t);
+  }
+}
+
+/**
+ * Draws a small burst of sparks where the visitor clicks inside the wrapped content.
+ *
+ * The canvas is one fixed layer of the size of the window (`pointer-events: none`, z-10): above the page content,
+ * below the fade under the logo (z-20), the 3D character (z-30) and the pills. It is not as large as the page any
+ * more, and it only redraws while sparks are in the air.
+ * The wrapper around the children is always the same element, so switching the sparks on or off (window width,
+ * reduced motion) never remounts them. No sparks below 768 px with `disableOnMobile`, none under reduced motion.
+ * Do not put the wrapper inside a transformed or filtered ancestor: the fixed canvas would then be laid out in it.
+ */
 const ClickSpark: React.FC<ClickSparkProps> = ({
   sparkColor = '#fff',
   sparkSize = 10,
@@ -32,121 +59,99 @@ const ClickSpark: React.FC<ClickSparkProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sparksRef = useRef<Spark[]>([]);
-  const startTimeRef = useRef<number | null>(null);
-  const [isMobile, setIsMobile] = useState(false);
+  const frameRef = useRef(0);
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < MOBILE_BELOW_PX);
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia(REDUCED_MOTION).matches);
+  const enabled = !(disableOnMobile && isMobile) && !reducedMotion;
+
+  // The look of the sparks as of the latest render, for the draw loop.
+  const look = useRef({ sparkColor, sparkSize, sparkRadius, duration, easing, extraScale });
+  look.current = { sparkColor, sparkSize, sparkRadius, duration, easing, extraScale };
 
   useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-    checkMobile();
+    const checkMobile = () => setIsMobile(window.innerWidth < MOBILE_BELOW_PX);
+    const query = window.matchMedia(REDUCED_MOTION);
+    const checkMotion = () => setReducedMotion(query.matches);
     window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
+    query.addEventListener('change', checkMotion);
+    return () => {
+      window.removeEventListener('resize', checkMobile);
+      query.removeEventListener('change', checkMotion);
+    };
   }, []);
 
+  // Keep the canvas bitmap at the size of the window.
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const parent = canvas.parentElement;
-    if (!parent) return;
+    if (!enabled || !canvas) return;
 
     let resizeTimeout: ReturnType<typeof setTimeout>;
-
     const resizeCanvas = () => {
-      const { width, height } = parent.getBoundingClientRect();
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
+      const { width, height } = canvas.getBoundingClientRect();
+      if (canvas.width !== Math.round(width) || canvas.height !== Math.round(height)) {
+        canvas.width = Math.round(width);
+        canvas.height = Math.round(height);
       }
     };
-
     const handleResize = () => {
       clearTimeout(resizeTimeout);
       resizeTimeout = setTimeout(resizeCanvas, 100);
     };
-
-    const ro = new ResizeObserver(handleResize);
-    ro.observe(parent);
-
     resizeCanvas();
+    window.addEventListener('resize', handleResize);
 
     return () => {
-      ro.disconnect();
+      window.removeEventListener('resize', handleResize);
       clearTimeout(resizeTimeout);
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = 0;
+      sparksRef.current = [];
     };
-  }, []);
+  }, [enabled]);
 
-  const easeFunc = useCallback(
-    (t: number) => {
-      switch (easing) {
-        case 'linear':
-          return t;
-        case 'ease-in':
-          return t * t;
-        case 'ease-in-out':
-          return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
-        default:
-          return t * (2 - t);
-      }
-    },
-    [easing]
-  );
-
-  useEffect(() => {
+  const draw = (timestamp: number) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) {
+      frameRef.current = 0;
+      return;
+    }
+    const { sparkColor, sparkSize, sparkRadius, duration, easing, extraScale } = look.current;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    let animationId: number;
-
-    const draw = (timestamp: number) => {
-      if (!startTimeRef.current) {
-        startTimeRef.current = timestamp;
+    sparksRef.current = sparksRef.current.filter((spark: Spark) => {
+      const elapsed = timestamp - spark.startTime;
+      if (elapsed >= duration) {
+        return false;
       }
-      ctx?.clearRect(0, 0, canvas.width, canvas.height);
 
-      sparksRef.current = sparksRef.current.filter((spark: Spark) => {
-        const elapsed = timestamp - spark.startTime;
-        if (elapsed >= duration) {
-          return false;
-        }
+      const eased = ease(Math.max(elapsed, 0) / duration, easing);
+      const distance = eased * sparkRadius * extraScale;
+      const lineLength = sparkSize * (1 - eased);
 
-        const progress = elapsed / duration;
-        const eased = easeFunc(progress);
+      const x1 = spark.x + distance * Math.cos(spark.angle);
+      const y1 = spark.y + distance * Math.sin(spark.angle);
+      const x2 = spark.x + (distance + lineLength) * Math.cos(spark.angle);
+      const y2 = spark.y + (distance + lineLength) * Math.sin(spark.angle);
 
-        const distance = eased * sparkRadius * extraScale;
-        const lineLength = sparkSize * (1 - eased);
+      ctx.strokeStyle = sparkColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
 
-        const x1 = spark.x + distance * Math.cos(spark.angle);
-        const y1 = spark.y + distance * Math.sin(spark.angle);
-        const x2 = spark.x + (distance + lineLength) * Math.cos(spark.angle);
-        const y2 = spark.y + (distance + lineLength) * Math.sin(spark.angle);
+      return true;
+    });
 
-        ctx.strokeStyle = sparkColor;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-
-        return true;
-      });
-
-      animationId = requestAnimationFrame(draw);
-    };
-
-    animationId = requestAnimationFrame(draw);
-
-    return () => {
-      cancelAnimationFrame(animationId);
-    };
-  }, [sparkColor, sparkSize, sparkRadius, sparkCount, duration, easeFunc, extraScale]);
+    // Keep drawing only while sparks are in the air.
+    frameRef.current = sparksRef.current.length > 0 ? requestAnimationFrame(draw) : 0;
+  };
 
   const handleClick = (e: React.MouseEvent<HTMLDivElement>): void => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!enabled || !canvas) return;
+    // The canvas covers the window, so window coordinates are canvas coordinates.
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -160,15 +165,14 @@ const ClickSpark: React.FC<ClickSparkProps> = ({
     }));
 
     sparksRef.current.push(...newSparks);
+    if (!frameRef.current) frameRef.current = requestAnimationFrame(draw);
   };
-
-  if (disableOnMobile && isMobile) {
-    return <>{children}</>;
-  }
 
   return (
     <div className="relative w-full h-full" onClick={handleClick}>
-      <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none" />
+      {enabled && (
+        <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-10 h-full w-full" />
+      )}
       {children}
     </div>
   );

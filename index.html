@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en" style="height: 100%;">
+<html lang="de" style="height: 100%;">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Raphaël Seiler — Portfolio</title>
     <script>
       // Colour scheme before first paint (no light flash). Same rule and key as components/Layout.tsx:
@@ -12,6 +12,10 @@
         try { override = localStorage.getItem('theme-override'); } catch (e) {}
         var dark = override === 'dark' || (override !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
         if (dark) document.documentElement.classList.add('dark');
+        // Language of the document before first paint. Same key and default (German) as context/LanguageContext.tsx.
+        var lang = null;
+        try { lang = localStorage.getItem('lang'); } catch (e) {}
+        document.documentElement.lang = lang === 'en' ? 'en' : 'de';
       })();
     </script>
     <link rel="icon" href="src/assets/shared/RS_Logo.png">

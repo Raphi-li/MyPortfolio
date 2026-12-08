@@ -4,16 +4,15 @@ Personal portfolio of Raphaël Seiler, BSc Digital Design student at the OST (Os
 
 ## Features
 
-- **Home** — intro, project carousel, awards, about me
-- **Projects** — overview and a case-study page per project
-- **Experience** — CV timeline (education, work) including awards
-- **Contact** — chat-style form that sends via [Formspree](https://formspree.io) (no email address on the site) and social links
+- **One page** (`/#/`) with the sections Hero (with the 3D character), Projects (app grid), About me, Awards, Experience (CV timeline: education, work and awards), Hobbies and Contact — a chat-style form that sends via [Formspree](https://formspree.io) (no email address on the site) and social links
+- Floating navigation: logo, language / theme switch and a glass menu pill; `/#/projects`, `/#/experience`, `/#/contact` (and `/#/me`, `/#/awards`, `/#/hobbies`) open the page at that section
+- **Case-study page** per project (`/#/projects/<id>`)
 - **Accessibility** statement page
 - German / English toggle and light / dark mode (both remembered per visitor)
 
 ## Tech stack
 
-React 18 · TypeScript · Vite · Tailwind CSS 4 · React Router (hash router) · Motion / GSAP / OGL for animation · shadcn/ui + Radix primitives
+React 18 · TypeScript · Vite · Tailwind CSS 4 · React Router (hash router) · Motion / GSAP for animation · three.js for the 3D character · shadcn/ui + Radix primitives
 
 ## Getting started
 
@@ -29,15 +28,16 @@ npm run build      # production build into dist/
 ```
 src/
 ├── app/
-│   ├── pages/          Home, Projects, ProjectDetail, Experience, Contact, Accessibility
-│   ├── components/     Layout, CircularGallery, MagicBento, ui/ (shadcn)
+│   ├── pages/          Home (the one-pager), ProjectDetail, Accessibility
+│   ├── components/     Layout, sections/ (one file per section of the one-pager), onepager/ (section wrapper),
+│   │                   shell/ (logo, pills, section routing), character/ (3D character), ui/ (shadcn)
 │   ├── context/        LanguageContext (DE/EN)
 │   ├── translations.ts UI texts in German and English
 │   └── routes.ts
 ├── content/            all content, independent of the design
 │   ├── projects/       one folder per project (see below)
 │   ├── experience.ts   CV entries
-│   └── timeline.ts     CV entries + awards, as shown on the Experience page
+│   └── timeline.ts     CV entries + awards, as shown in the Experience section
 ├── assets/             images that are not tied to a project (home photo, logo)
 └── styles/
 ```
@@ -63,7 +63,7 @@ The shape is defined in `src/content/projects/types.ts`. Optional sections left 
 2. Edit `meta.ts`, `content.ts`, `links.ts`, `awards.ts` and replace the images.
 3. Import it and add it to the `projects` array in `src/content/projects/index.ts`. The first entry is the featured project.
 
-Awards appear automatically on the Home page, the Experience timeline and in the awards count on the Projects page.
+Awards appear automatically in the Awards section and in the Experience timeline of the home page.
 
 **Images:** use WebP where possible and keep photos under about 2000 px wide (`cwebp -q 82 -resize 2000 0 in.png -o out.webp`).
 

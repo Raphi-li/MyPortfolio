@@ -95,8 +95,8 @@ function Card({
         {/* Card */}
         <div className="relative flex-1 min-h-0 overflow-hidden rounded-[30px] bg-white dark:bg-[#1c1c1e] border border-black/5 dark:border-white/10 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.4)]">
           <div className="h-full flex flex-col p-6">
-            <p className="text-xs font-semibold text-[#86868b] mb-3">{item.period}</p>
-            <h2 className="text-2xl font-semibold tracking-tight leading-tight text-[#1d1d1f] dark:text-[#f5f5f7] mb-3">{item.role}</h2>
+            <p className="text-xs font-semibold text-[#5e5e63] dark:text-[#b8b8b8] mb-3">{item.period}</p>
+            <h3 className="text-2xl font-semibold tracking-tight leading-tight text-[#1d1d1f] dark:text-[#f5f5f7] mb-3">{item.role}</h3>
             <p className="text-[15px] leading-relaxed text-[#5e5e63] dark:text-[#b8b8b8] line-clamp-[9]">{item.details || item.description}</p>
             {item.award && (
               <a
@@ -192,6 +192,9 @@ export function AppSwitcher({ items }: { items: SwitcherItem[] }) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        // On phones the 3D character ducks in its corner while the cards are where it would stand (frame M5),
+        // so it does not cover the front card's button.
+        data-character-duck
         className="relative h-[560px] touch-pan-y select-none"
       >
         <div className="absolute inset-y-0" style={{ left: (stageWidth - cardWidth) / 2, width: cardWidth }}>

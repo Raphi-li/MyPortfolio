@@ -82,7 +82,8 @@ export function Accessibility() {
   ];
 
   return (
-    <div className="w-full min-h-screen pt-32 pb-20">
+    // Top padding = the former 8rem plus the 3.5rem of the removed header (clear of the floating logo).
+    <div className="w-full min-h-screen pt-[11.5rem] pb-20">
       <div className="max-w-4xl mx-auto px-6 md:px-12">
         {/* Header */}
         <motion.div
@@ -191,7 +192,7 @@ export function Accessibility() {
           </p>
           <Link
             to="/contact"
-            className="inline-flex items-center gap-2 px-6 py-3 bg-[#1d1d1f] dark:bg-[#f5f5f7] text-white dark:text-[#1d1d1f] rounded-full text-sm font-medium hover:bg-[#333336] dark:hover:bg-[#e5e5ea] transition-colors focus:outline-none focus:ring-2 focus:ring-[#0066cc] focus:ring-offset-2"
+            className="inline-flex items-center gap-2 px-6 py-3 bg-[#1d1d1f] dark:bg-[#f5f5f7] text-white dark:text-[#1d1d1f] rounded-full text-sm font-medium hover:bg-[#333336] dark:hover:bg-[#e5e5ea] transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#0066cc] focus:ring-offset-2"
           >
             {t.accessibility.getInTouch}
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
