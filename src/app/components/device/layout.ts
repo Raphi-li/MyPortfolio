@@ -73,12 +73,6 @@ export const DEVICE_Z = {
  * The same backwards at the end. Two mask layers: the gradient as high as the fade, opaque below it.
  */
 export const DEVICE_VEIL_RAMP = 0.1;
-/**
- * Behind the text, the totem (canvas, contact shadow, dots) is dimmed to this opacity, so the text over it keeps its
- * contrast (WCAG 1.4.3): the white bezel behind light text in dark mode, the dark edges behind dark text in light mode.
- * Ramped with the veil (same DEVICE_VEIL_RAMP), full strength at rest; the theme is the `dark` class on <html>.
- */
-export const DEVICE_CROSSING_DIM = { light: 0.12, dark: 0.2 } as const;
 export const DEVICE_VEIL_MASK = {
   image:
     "linear-gradient(to bottom, rgb(0 0 0 / calc(1 - var(--veil))) 0%, " +

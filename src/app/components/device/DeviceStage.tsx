@@ -38,7 +38,6 @@ import { Timeline } from "./timeline";
 import {
   CONTACT_SHADOW,
   DEVICE_ATTR,
-  DEVICE_CROSSING_DIM,
   DEVICE_FADE_HEIGHT_CLASS,
   DEVICE_VEIL_MASK,
   DEVICE_VEIL_RAMP,
@@ -177,14 +176,10 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
 
       // Changing sides: behind the text (DEVICE_Z). Phones with sticky stages: between the stage backdrops and the
       // stages' text; elsewhere below all page content. At both ends of the travel the layer first takes on the top
-      // fade's veil itself (layout.ts DEVICE_VEIL_MASK), so the drop below the fade does not show. Over the same ramp
-      // the totem dims to DEVICE_CROSSING_DIM, so the text it passes behind keeps its contrast; 1 at rest.
+      // fade's veil itself (layout.ts DEVICE_VEIL_MASK), so the drop below the fade does not show. The totem keeps its
+      // full opacity throughout.
       const ramp = p.crossing ? Math.min(p.progress, 1 - p.progress) / DEVICE_VEIL_RAMP : 0;
       const behind = ramp >= 1;
-      const dimTo = document.documentElement.classList.contains("dark")
-        ? DEVICE_CROSSING_DIM.dark
-        : DEVICE_CROSSING_DIM.light;
-      const dim = 1 - (1 - dimTo) * Math.min(1, ramp);
 
       // Contact shadow and dots: the box scaled about its centre.
       const s = p.scale;
@@ -195,7 +190,7 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
         const h = CONTACT_SHADOW.height * p.height * s;
         const y = cy + (CONTACT_SHADOW.centerY - 0.5) * p.height * s;
         shadow.style.transform = `translate3d(${p.x - w / 2}px, ${y - h / 2}px, 0) scale(${w / 100}, ${h / 100})`;
-        shadow.style.opacity = visible ? String(p.opacity * dim) : "0";
+        shadow.style.opacity = visible ? String(p.opacity) : "0";
       }
       const dots = dotsRef.current;
       if (dots) {
@@ -203,14 +198,14 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
         dots.style.transform = `translate3d(${p.x}px, ${y}px, 0) translateX(-50%)`;
         // While changing sides the dots fade out towards the half-way point (they would cross the next heading).
         const travel = p.phase === "travel" && p.scale < 1 ? Math.abs(1 - 2 * easeInOut(p.progress)) : 1;
-        dots.style.opacity = visible ? String(p.opacity * travel * dim) : "0";
+        dots.style.opacity = visible ? String(p.opacity * travel) : "0";
       }
       const glow = glowRef.current;
       if (glow) {
         if (p.visible) glow.style.transform = `translate3d(${p.x - layer.clientWidth / 2}px, 0, 0)`;
         glow.style.opacity = p.visible ? String(p.opacity) : "0";
       }
-      if (canvasRef.current) canvasRef.current.style.opacity = String(p.opacity * dim);
+      if (canvasRef.current) canvasRef.current.style.opacity = String(p.opacity);
 
       const pinnedStages = !isDesk && items.some((item) => item.kind === "spot" && item.pin);
       const z = behind ? String(pinnedStages ? DEVICE_Z.layerBehindStage : DEVICE_Z.layerBehind) : "";
@@ -281,9 +276,6 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
         attributeFilter: [DEVICE_ATTR.side, DEVICE_ATTR.screen, "class", "style"],
       });
     }
-    // The theme sets how far the totem dims while changing sides.
-    const theme = new MutationObserver(schedule);
-    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     recollect();
 
     if (import.meta.env.DEV) {
@@ -307,7 +299,6 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
       document.removeEventListener("visibilitychange", onVisibility);
       sizes.disconnect();
       dom.disconnect();
-      theme.disconnect();
       if (import.meta.env.DEV) delete (window as unknown as Record<string, unknown>).__deviceStage;
     };
   }, [rootRef]);
