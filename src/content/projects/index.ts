@@ -4,7 +4,19 @@ import { fishing } from "./fishing";
 import { lakers } from "./lakers";
 import { migros } from "./migros";
 
-export type { Project, Award, Localized, TitledText, Figure } from "./types";
+export type {
+  Project,
+  Award,
+  Localized,
+  TitledText,
+  Figure,
+  DeviceId,
+  DeviceSide,
+  DeviceScreen,
+  DeviceStill,
+  StoryChapter,
+  StoryStep,
+} from "./types";
 
 /** All projects, in display order (first = featured). To add a project, copy a project folder and list it here. */
 export const projects: Project[] = [spryte, fishing, lakers, migros];

@@ -16,4 +16,5 @@ export const meta: ProjectMeta = {
     { de: "6-köpfiges Team", en: "6-person team" },
     { de: "Figma Prototyp", en: "Figma prototype" },
   ],
+  device: "signage",
 };

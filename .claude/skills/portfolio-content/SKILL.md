@@ -27,6 +27,14 @@ The folder name equals `meta.id`, which is also the URL `/#/projects/<id>`. Use 
 - **`images/index.ts`** – imports the image files and exports `images: ProjectImages`: `card` (overview card), optional `logo`, `hero` (one = full width, several = grid), optional `processFigures` (Figure[]), optional `highlightFigure`, `gallery` (home carousel). `Figure = { src, alt, caption?: {de,en}, blend? }`.
 - **`index.ts`** – `export const <id>: Project = { meta, content, links, images, awards };`
 
+### Optional: 3D device page
+
+A project gets the scroll story with a 3D device only when all three are set; without them (or with a device that isn't built yet) it keeps the standard detail page. Reference: `spryte`.
+
+- **`meta.device`** – `"signage"` (the digital-signage totem, the only one built). `imac`, `macbook`, `iphone-black`, `iphone-burgundy` are reserved.
+- **`images.screens`** – `DeviceScreen[]`, the pictures for the display: `src` (signage: 1080 × 1920 WebP, 9:16), `alt` {de,en} (describes what is on the screen – read out in place of the 3D layer), `stills` (pre-rendered device pictures for loading / no WebGL), by side: `{ right?: { desktop, phone }, left?: {…} }`. Files in `images/device/totem-<screen>-<right|left>-<desktop|phone>.webp`, transparent, no shadow: desktop 698 × 1400 (±28°), phone 504 × 1011 (±14°). `right` for every screen (also used under reduced motion), `left` only for screens shown on a left step.
+- **`content.story`** – `StoryStep[]`, `{ chapter: "intro" | "charter" | "goal" | "result" | "reflection", screen: <index into images.screens> }`, in page order. Swapping a screen is a one-line change here. Sides are not data: they alternate per step, starting right (intro R, charter L, goal R, …).
+
 Reference projects: `spryte` (long case study with process/testing/result lists), `fishing` (short one, process figures with `blend`).
 
 ## House style

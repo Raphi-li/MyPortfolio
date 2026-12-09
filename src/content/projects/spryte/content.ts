@@ -59,5 +59,13 @@ export const content: ProjectContent = {
   reflection: {
     de: "Das Projekt hat mir gezeigt, dass gutes Design die Brücke zwischen Technik und Mensch schlägt. Die Arbeit im 6er-Team war intensiv und lehrreich – besonders die Herausforderung, komplexe Interaktionen so zu reduzieren, dass sie im Vorbeilaufen funktionieren. SPRYTE zeigt, dass auch in einer digitalen Welt der physische Raum und das gemeinsame Erlebnis unersetzbar sind.",
     en: "The project showed me that good design bridges the gap between technology and humans. Working in the 6-person team was intense and educational – especially the challenge of reducing complex interactions so they work in passing. SPRYTE shows that even in a digital world, physical space and shared experience are irreplaceable."
-  }
+  },
+  // Chapters that show the totem, with the index into images.screens (0 Start, 1 Archive, 2 Statistics, 3 Pixel canvas).
+  story: [
+    { chapter: "intro", screen: 0 },
+    { chapter: "charter", screen: 1 },
+    { chapter: "goal", screen: 2 },
+    { chapter: "result", screen: 3 },
+    { chapter: "reflection", screen: 3 },
+  ],
 };
