@@ -3,10 +3,13 @@
 // mobile 283:14939, .work/lakers/handoff.md). Chosen by DevicePage when the project has `content.chapters`.
 //
 // Order: intro (device) · charter (device) · Process (gap: 4 steps + "05 Test" from content.testing, the
-// value-proposition figure or the process stages) · reserve or commentator (device) · pickup or tuning (device) ·
-// (Store) concept (gap) · Film + Highlight (gap, id="film": one dark card with the highlight text and the film) · result
-// (device) · Awards (gap, only with `content.showAwards`) · Reflection ending (gap: figure, lead sentence, the rest,
-// next steps – or text only in a centred column when there is no figure). Device chapters are DeviceChapter (text column + device spot, sides alternating
+// value-proposition figure, the process stages or the before/after comparison) · reserve, commentator or after
+// (device) · pickup, tuning or handout (device) · (Store) concept (gap) · Film + Highlight (gap, id="film": one dark
+// card with the highlight text and the film) · result (device) · Awards (gap, only with `content.showAwards`) ·
+// Reflection ending (gap: figure, lead sentence, the rest, next steps – or text only in a centred column when there is
+// no figure – and the credits). Beratungsassistenz – SGKB (.work/sgkb/handoff.md) adds, each only where the project
+// has the data: a detail crop at the end of a chapter's text (`images.crops`), the before/after comparison
+// (`images.comparison`) and the mascot (`images.mascot`). Device chapters are DeviceChapter (text column + device spot, sides alternating
 // starting right, all right under reduced motion); the device itself is one fixed layer (device/DeviceStage), loaded
 // lazily so three.js never delays the first paint. All text comes from the project's content; the words of the page
 // itself (eyebrows, buttons) from translations.ts.
@@ -20,6 +23,10 @@ import { useLanguage } from "../../context/LanguageContext";
 import { projects } from "../../../content/projects";
 import type { ChapterText, DeviceSide, Project, StoryChapter, StoryStep, TitledText } from "../../../content/projects";
 import type { StageFigure } from "../../../content/projects/types";
+import { ComparisonPanel } from "./ComparisonFigure";
+import { DetailCrop } from "./DetailCrop";
+import { MASCOT_HEAD_ROOM_PX, MascotInTile, MascotOnHeading, MascotOnRow, mascotClearance } from "./Mascot";
+import type { MascotData } from "./Mascot";
 import type { DeviceStageStatus } from "../device/DeviceStage";
 import { DEVICE_ATTR } from "../device/layout";
 import { AwardsBlock } from "./AwardsBlock";
@@ -51,14 +58,15 @@ import {
 const DeviceStage = lazy(() => import("../device/DeviceStage").then((module) => ({ default: module.DeviceStage })));
 
 /**
- * The chapters that can show the device, in page order. Slots 3 and 4 hold Migros' reserve / pickup or SCRJ Lakers'
- * commentator / tuning – whichever the project's `content.chapters` has (Migros' names first).
+ * The chapters that can show the device, in page order. Slots 3 and 4 hold Migros' reserve / pickup, SCRJ Lakers'
+ * commentator / tuning or Beratungsassistenz – SGKB's after / handout – whichever the project's `content.chapters` has
+ * (Migros' names first, then SGKB's; SCRJ Lakers' as before when neither is there).
  */
 const slotChapters = (chapters: Partial<Record<StoryChapter, ChapterText>>): StoryChapter[] => [
   "intro",
   "charter",
-  chapters.reserve ? "reserve" : "commentator",
-  chapters.pickup ? "pickup" : "tuning",
+  chapters.reserve ? "reserve" : chapters.after ? "after" : "commentator",
+  chapters.pickup ? "pickup" : chapters.handout ? "handout" : "tuning",
   "result",
 ];
 
@@ -96,19 +104,30 @@ const DARK_TILE = "#1d1d1f";
 
 /**
  * Text in the project colour, per surface, at WCAG AA (4.5:1): `--accent-text` on light tiles = the colour itself where
- * it reaches 4.5:1 (SCRJ Lakers' #C8102E, 5.4:1), otherwise its dark ink (Migros' orange); `--accent-text-dark` on the
- * dark tiles and the highlight card = the colour itself where it reaches 4.5:1 (Migros' orange, 5.8:1), otherwise its
- * hue at full saturation, lightened to 5.5:1 – a margin above AA; for SCRJ Lakers' #C8102E that is #FF5C76, the light red
- * of the design (#FF5C73, 5.6:1, handoff §6/§10).
+ * it reaches 4.5:1 (SCRJ Lakers' #C8102E, 5.4:1), otherwise its dark ink (Migros' orange; SGKB's #008751, 4.21:1 on
+ * the tiles → #005F39, 7.2:1); `--accent-text-dark` on the dark tiles and the highlight card = the colour itself where
+ * it reaches 4.5:1 (Migros' orange, 5.8:1), otherwise its hue at full saturation, lightened to 5.5:1 – a margin above
+ * AA; for SCRJ Lakers' #C8102E that is #FF5C76, the light red of the design (#FF5C73, 5.6:1, handoff §6/§10). A hue that
+ * is already far above 5.5:1 at mid lightness (greens: #00FF99, 12.6:1) is darkened instead, to the darkest shade that
+ * still reaches 5.5:1 (SGKB: #00AD68, 5.75:1; the notes' #05A866 has 5.45:1).
+ * `--accent-fill`: a fill with white text on it (SGKB's "After" pill) – the colour where white reaches 4.5:1 on it
+ * (#008751: 4.58:1), otherwise its dark ink.
  */
 const accentTextVars = (color: string) => {
   let onDark = color;
   if (contrast(color, DARK_TILE) < 4.5) {
-    for (let l = 0.5; contrast(onDark, DARK_TILE) < 5.5 && l <= 0.95; l += 0.01) onDark = hueAt(color, l);
+    if (contrast(hueAt(color, 0.5), DARK_TILE) >= 5.5) {
+      let l = 0.5;
+      while (l > 0.1 && contrast(hueAt(color, l - 0.01), DARK_TILE) >= 5.5) l -= 0.01;
+      onDark = hueAt(color, l);
+    } else {
+      for (let l = 0.5; contrast(onDark, DARK_TILE) < 5.5 && l <= 0.95; l += 0.01) onDark = hueAt(color, l);
+    }
   }
   return {
     "--accent-text": contrast(color, LIGHT_TILE) >= 4.5 ? color : "var(--accent-ink)",
     "--accent-text-dark": onDark,
+    "--accent-fill": contrast("#ffffff", color) >= 4.5 ? color : "var(--accent-ink)",
   } as CSSProperties;
 };
 /** Numbers on the tiles: in the project colour at AA in both themes (accentTextVars). */
@@ -192,10 +211,13 @@ const reveal = (i: number) => ({
 function ProcessTiles({
   steps,
   testing,
+  testTitle,
   wideTest = false,
 }: {
   steps: string | TitledText[];
   testing?: string | TitledText[];
+  /** The test tile's title (content.eyebrows.test; default translations "Test"). */
+  testTitle?: string;
   /** Four steps and the test: the test tile 272 and the steps 180 px wide in a 1056 px row (content.wideTestTile). */
   wideTest?: boolean;
 }) {
@@ -252,7 +274,7 @@ function ProcessTiles({
               className="rounded-[28px] border border-[var(--accent)]/35 bg-[var(--accent)]/8 p-6 lg:p-[22px] flex flex-col"
             >
               {number(titled.length)}
-              {tileTitle(t.test)}
+              {tileTitle(testTitle ?? t.test)}
               <div className="space-y-3">
                 {testItems.map((item, i) =>
                   !item.title ? (
@@ -319,8 +341,12 @@ function ProcessStages({ stages, caption }: { stages: StageFigure[]; caption?: s
   );
 }
 
-/** The store concept as numbered tiles (Figma 223:9857): 32 px padding, number 30 px, title 24 px, text 15 px. */
-function ConceptTiles({ items }: { items: string | TitledText[] }) {
+/**
+ * The store concept as numbered tiles (Figma 223:9857): 32 px padding, number 30 px, title 24 px, text 15 px.
+ * `mascot`: the project's mascot stands on the row above the last tile (desktop) or sits in that tile (phones,
+ * tablets) – Mascot.tsx.
+ */
+function ConceptTiles({ items, mascot, desktop }: { items: string | TitledText[]; mascot?: MascotData; desktop: boolean }) {
   if (!Array.isArray(items)) return <Steps value={items} />;
   const intro = items.filter((s) => !s.title);
   const titled = items.filter((s) => s.title);
@@ -332,7 +358,8 @@ function ConceptTiles({ items }: { items: string | TitledText[] }) {
           {s.desc}
         </p>
       ))}
-      <div className={`grid gap-4 md:gap-6 md:grid-cols-2 ${cols} ${intro.length ? "mt-10" : ""}`}>
+      <div className={`grid gap-4 md:gap-6 md:grid-cols-2 ${cols} ${intro.length ? "mt-10" : ""} ${mascot && desktop ? "relative" : ""}`}>
+        {mascot && desktop && <MascotOnRow mascot={mascot} />}
         {titled.map((s, i) => (
           <motion.div key={s.title} {...reveal(i)} className={`${tile} p-7 md:p-8 flex flex-col`}>
             <span className={`text-[1.875rem] font-semibold tracking-tight tabular-nums leading-[1.2] mb-3 ${tileAccentText}`}>
@@ -340,6 +367,7 @@ function ConceptTiles({ items }: { items: string | TitledText[] }) {
             </span>
             <h3 className={`text-2xl font-semibold tracking-tight leading-[1.2] ${strong} mb-3`}>{s.title}</h3>
             <p className={`text-base lg:text-[0.9375rem] leading-[1.6] ${muted}`}>{s.desc}</p>
+            {mascot && !desktop && i === titled.length - 1 && <MascotInTile mascot={mascot} />}
           </motion.div>
         ))}
       </div>
@@ -392,6 +420,8 @@ export function DeviceStoryPage({ project }: { project: Project }) {
     pickup: !!chapters.pickup,
     commentator: !!chapters.commentator,
     tuning: !!chapters.tuning,
+    after: !!chapters.after,
+    handout: !!chapters.handout,
     result: !!chapters.result,
     // SPRYTE's chapters: not on this page.
     goal: false,
@@ -408,8 +438,11 @@ export function DeviceStoryPage({ project }: { project: Project }) {
     return reduceMotion || i % 2 === 0 ? "right" : "left";
   };
 
+  /** The intro has a button row (the film, the prototype). */
+  const introButtons = !!(video || links.prototype);
+
   /** A chapter with the device, or – if the story leaves it out – a plain section. */
-  const chapter = (name: StoryChapter, head: ReactNode, body: ReactNode, before?: ReactNode) => {
+  const chapter = (name: StoryChapter, head: ReactNode, body: ReactNode, before?: ReactNode, headRoomPx?: number) => {
     const step = deviceSteps.find((s) => s.chapter === name);
     if (!step) {
       return (
@@ -437,9 +470,11 @@ export function DeviceStoryPage({ project }: { project: Project }) {
         ready={status === "ready"}
         edgeFade={edgeFade}
         phoneDots="head"
-        // D01: the back link at y 165, the intro block (pill … buttons) from y 285 of a 900 px window.
-        desktopPadding={name === "intro" ? "pt-[157px] pb-[191px]" : undefined}
+        // D01: the back link at y 165, the intro block (pill … buttons) from y 285 of a 900 px window. Without a button
+        // row (SGKB D01: pill at y 233, chips end at 665) the block is centred on the device box, not 22 px under it.
+        desktopPadding={name === "intro" ? (introButtons ? "pt-[157px] pb-[191px]" : "pt-[157px] pb-[235px]") : undefined}
         headOverflowPx={name === "intro" && fitTitle ? TITLE_OVERFLOW_PX : undefined}
+        headRoomPx={headRoomPx}
         before={before}
         head={head}
         body={body}
@@ -450,9 +485,25 @@ export function DeviceStoryPage({ project }: { project: Project }) {
   // Phone: an eyebrow in the narrow head column breaks a long word with a hyphen ("Feineinstellung" under the
   // WCAG 1.4.12 text spacing at 320 px) instead of reaching past the window.
   const headEyebrow = desktop ? undefined : hyphenate;
-  /** Eyebrow and (optional) heading of a chapter; without a heading the eyebrow is the chapter's h2. */
-  const chapterHead = (text: ChapterText) =>
-    text.title ? (
+  /**
+   * Eyebrow and (optional) heading of a chapter; without a heading the eyebrow is the chapter's h2. `mascot` (desktop):
+   * the mascot stands on the heading at the right end of the eyebrow row, which keeps clear of it.
+   */
+  const chapterHead = (text: ChapterText, mascot?: MascotData) =>
+    text.title && mascot && desktop ? (
+      <>
+        <Eyebrow className={headEyebrow} style={mascotClearance(mascot)}>
+          {text.eyebrow[lang]}
+        </Eyebrow>
+        {/* The h2's top margin collapses through this wrapper: its top edge is the heading's line box. */}
+        <div className="relative">
+          <MascotOnHeading mascot={mascot} />
+          <ChapterTitle size="large" className={hyphenate}>
+            {text.title[lang]}
+          </ChapterTitle>
+        </div>
+      </>
+    ) : text.title ? (
       <>
         <Eyebrow className={headEyebrow}>{text.eyebrow[lang]}</Eyebrow>
         <ChapterTitle size="large" className={hyphenate}>
@@ -473,6 +524,11 @@ export function DeviceStoryPage({ project }: { project: Project }) {
       ))}
     </div>
   );
+  /** The detail crop at the end of a chapter's text, where the project has one for it. */
+  const cropOf = (name: StoryChapter) => {
+    const crop = images.crops?.[name];
+    return crop ? <DetailCrop crop={crop} /> : null;
+  };
 
   // "Watch the film": to the film section, without starting it. The focus follows to the section (as a skip link),
   // so Tab continues at the film's play button.
@@ -501,6 +557,9 @@ export function DeviceStoryPage({ project }: { project: Project }) {
   const slot4Text = chapters[slot4];
   const processStages = images.processStages;
   const awards = content.showAwards ? project.awards : [];
+  const comparison = images.comparison;
+  const mascot = images.mascot;
+  const credits = content.credits ?? [];
   const processSteps = content.process?.[lang];
   const testing = content.testing?.[lang];
   const concept = content.concept?.[lang];
@@ -523,6 +582,34 @@ export function DeviceStoryPage({ project }: { project: Project }) {
         {t.allProjects}
       </Link>
     </>
+  );
+  /**
+   * Credits under the ending's buttons (e.g. the CC BY credit of a 3D model): small, muted, a link each. The link is
+   * an inline block with 4 px above and below, so its target is at least 24 px tall (WCAG 2.5.8) while the line looks
+   * the same; `min-h-6` replaces the 44 px minimum the base styles give every link (theme.css), which an inline block
+   * would otherwise take on. The arrow marks the new tab, as on the other external links.
+   */
+  const creditLines = credits.length > 0 && (
+    <div className="mt-7 space-y-1">
+      {credits.map((credit) => (
+        <p key={credit.text.en} className={`text-[0.8125rem] leading-[1.5] ${muted}`}>
+          {credit.href ? (
+            <a
+              href={credit.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${muted} inline-block min-h-6 py-1 underline underline-offset-2 decoration-current/40 hover:decoration-current hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] rounded-sm focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#0066cc] focus-visible:ring-offset-2`}
+            >
+              {credit.text[lang]}
+              <ArrowUpRight size={13} aria-hidden="true" className="ml-0.5 inline-block align-[-0.125em]" />
+              <span className="sr-only"> ({t.opensInNewTab})</span>
+            </a>
+          ) : (
+            credit.text[lang]
+          )}
+        </p>
+      ))}
+    </div>
   );
 
   const highlightText = highlight && (
@@ -600,7 +687,7 @@ export function DeviceStoryPage({ project }: { project: Project }) {
                     ))}
                   </div>
                 )}
-                {(video || links.prototype) && (
+                {introButtons && (
                   <div className="mt-6 lg:mt-5 flex flex-wrap items-center gap-3">
                     {video && (
                       <button type="button" onClick={goToFilm} className={`cursor-pointer ${primaryButton}`}>
@@ -629,6 +716,7 @@ export function DeviceStoryPage({ project }: { project: Project }) {
                     <p className={`text-xl lg:text-2xl leading-[1.4] tracking-tight ${strong}`}>{content.charter[lang]}</p>
                   )}
                   {charterText && chapterBody(charterText.body[lang], "mt-5")}
+                  {cropOf("charter")}
                 </div>,
               )}
 
@@ -639,19 +727,41 @@ export function DeviceStoryPage({ project }: { project: Project }) {
                   {eyebrows.process?.[lang] ?? t.process}
                 </Eyebrow>
                 {headings.process && <SectionTitle size="large">{headings.process[lang]}</SectionTitle>}
-                <ProcessTiles steps={processSteps ?? []} testing={testing} wideTest={content.wideTestTile} />
+                <ProcessTiles steps={processSteps ?? []} testing={testing} testTitle={eyebrows.test?.[lang]} wideTest={content.wideTestTile} />
                 {images.processFigures && <Figures figures={images.processFigures} />}
                 {processStages && processStages.stages.length > 0 && (
                   <ProcessStages stages={processStages.stages} caption={processStages.caption?.[lang]} />
                 )}
+                {comparison && comparison.figures.length > 0 && (
+                  <ComparisonPanel figures={comparison.figures} caption={comparison.caption} />
+                )}
               </GapSection>
             )}
 
-            {/* 3 · Reserve (Migros) / Your commentator (SCRJ Lakers) */}
-            {slot3Text && chapter(slot3, chapterHead(slot3Text), chapterBody(slot3Text.body[lang]))}
+            {/* 3 · Reserve (Migros) / Your commentator (SCRJ Lakers) / After the conversation (SGKB) */}
+            {slot3Text &&
+              chapter(
+                slot3,
+                chapterHead(slot3Text),
+                <>
+                  {chapterBody(slot3Text.body[lang])}
+                  {cropOf(slot3)}
+                </>,
+              )}
 
-            {/* 4 · Pick-up (Migros) / Fine-tuning (SCRJ Lakers) */}
-            {slot4Text && chapter(slot4, chapterHead(slot4Text), chapterBody(slot4Text.body[lang]))}
+            {/* 4 · Pick-up (Migros) / Fine-tuning (SCRJ Lakers) / The handout (SGKB: the mascot on its heading) */}
+            {slot4Text &&
+              chapter(
+                slot4,
+                chapterHead(slot4Text, mascot),
+                <>
+                  {chapterBody(slot4Text.body[lang])}
+                  {cropOf(slot4)}
+                </>,
+                undefined,
+                // The mascot stands above the heading: room above the text block (its edge-fade mask).
+                mascot && desktop && slot4Text.title ? MASCOT_HEAD_ROOM_PX : undefined,
+              )}
 
             {/* (Store) concept: no device */}
             {concept && (
@@ -660,7 +770,7 @@ export function DeviceStoryPage({ project }: { project: Project }) {
                   {eyebrows.concept?.[lang] ?? t.storeConcept}
                 </Eyebrow>
                 {headings.concept && <SectionTitle size="large">{headings.concept[lang]}</SectionTitle>}
-                <ConceptTiles items={concept} />
+                <ConceptTiles items={concept} mascot={mascot} desktop={desktop} />
               </GapSection>
             )}
 
@@ -700,7 +810,15 @@ export function DeviceStoryPage({ project }: { project: Project }) {
             )}
 
             {/* 5 · Result */}
-            {chapters.result && chapter("result", chapterHead(chapters.result), chapterBody(chapters.result.body[lang]))}
+            {chapters.result &&
+              chapter(
+                "result",
+                chapterHead(chapters.result),
+                <>
+                  {chapterBody(chapters.result.body[lang])}
+                  {cropOf("result")}
+                </>,
+              )}
 
             {/* Awards: no device (it is not pinned past the result chapter) */}
             {awards.length > 0 && (
@@ -750,6 +868,7 @@ export function DeviceStoryPage({ project }: { project: Project }) {
                       </>
                     )}
                     <div className={`${reflection ? "mt-8" : ""} flex flex-wrap items-center gap-3`}>{endButtons}</div>
+                    {creditLines}
                   </div>
                 </div>
               </GapSection>
@@ -777,6 +896,7 @@ export function DeviceStoryPage({ project }: { project: Project }) {
                     </>
                   )}
                   <div className={`${reflection ? "mt-7" : ""} flex flex-wrap items-center gap-3`}>{endButtons}</div>
+                  {creditLines}
                 </div>
               </GapSection>
             )}

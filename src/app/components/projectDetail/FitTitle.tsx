@@ -2,9 +2,11 @@
 // "Title"). Such a title breaks after the dash – the dash stays on line 1 – and its size is measured, not fixed:
 //
 // - Desktop: the h1 may be wider than the 520 px text column but keeps ≥ 64 px to the device box. The size steps
-//   80 → 72 → 64 px until the longest line fits (Lakers: 72 px at 1440 × 900). If none fits, 64 px and the lines wrap
-//   in the column.
-// - Phone: the h1 stands full width under the first stage (M1) and steps 40 → 36 → 32 → 28 px to the text width.
+//   80 → 72 → 64 → 56 → 52 → 48 → 44 → 40 px until the longest line fits (Lakers: 72 px at 1440 × 900, never under
+//   64 px from 1024 px; Beratungsassistenz – SGKB beside the wider laptop: 52 px at 1440, .work/sgkb/handoff.md §5).
+//   If none fits, 40 px and the lines wrap in the column.
+// - Phone: the h1 stands full width under the first stage (M1) and steps 40 → 36 → 32 → 28 px to the text width. A
+//   word still too wide (at 320 px with the text spacing of WCAG 1.4.12) is hyphenated ("Beratungs-assistenz").
 //
 // The measuring runs in a layout effect (before paint) and again when the h1 or its chapter changes size (a wider
 // window, the text-spacing override of WCAG 1.4.12) and when the fonts have loaded; it only sets the h1's font size
@@ -19,7 +21,7 @@ import { strong } from "./shared";
 /** Space the desktop h1 keeps to the device box (px). */
 const DEVICE_CLEARANCE_PX = 64;
 /** Font sizes tried, largest first (px). */
-const DESKTOP_SIZES = [80, 72, 64];
+const DESKTOP_SIZES = [80, 72, 64, 56, 52, 48, 44, 40];
 const PHONE_SIZES = [40, 36, 32, 28];
 
 /**
@@ -135,7 +137,10 @@ export function FitTitle({ title, desktop, className = "" }: { title: string; de
         // The space between the lines keeps the words apart in the accessible name; it collapses between blocks.
         <Fragment key={i}>
           {i > 0 && " "}
-          <span data-title-line="" className={`block break-words transition-none ${desktop ? "" : "max-w-full"}`}>
+          <span
+            data-title-line=""
+            className={`block break-words transition-none ${desktop ? "" : "max-w-full hyphens-auto [hyphenate-limit-chars:10_4_4]"}`}
+          >
             {line}
           </span>
         </Fragment>

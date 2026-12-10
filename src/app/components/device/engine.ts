@@ -8,7 +8,8 @@
 //
 // The turn is R = Ry(yaw) · Rx(pitch) about the model's origin (Euler order YXZ): the yaw about the vertical axis,
 // the pitch ("puck-slide": tipping back) about the yawed device's own horizontal axis. Pitch 0 gives exactly the
-// yaw-only matrix of before.
+// yaw-only matrix of before. A laptop ("lid-close") also turns its lid: the node `lidNode` (an empty at the hinge)
+// about its own X axis, +lidDeg (0 = open as modelled), capped at the model's `close_deg` (glTF extras).
 //
 // Renderer setup on purpose duplicated from character/engine.ts (WebGLRenderer with alpha, sRGB output, pixel-ratio
 // cap `min(devicePixelRatio, maxPixelRatio)`, webglcontextlost → callback). It is about ten lines, and a shared module
@@ -59,6 +60,10 @@ export interface DeviceEngineOptions {
   modelUrl: string;
   /** Name of the mesh that shows the screen pictures. */
   screenMesh: string;
+  /** Aspect (width / height) of the display, when its bounding box does not tell (a tilted laptop screen). */
+  screenAspect?: number;
+  /** Name of the node the lid turns about (the hinge), if the device has one. */
+  lidNode?: string;
   /** Framing and look of the device (devices.ts). */
   frame: DeviceFrame;
   look: DeviceLook;
@@ -79,6 +84,8 @@ export interface DeviceView {
   angleDeg: number;
   /** Tip after the turn, degrees (negative: top away from the viewer); default 0. */
   pitchDeg?: number;
+  /** How far the lid is closed, degrees (0 = open as modelled); default 0. Only for a device with a lid. */
+  lidDeg?: number;
 }
 
 export interface DeviceEngine {
@@ -175,10 +182,19 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
   const screenMesh = root.getObjectByName(options.screenMesh) as Mesh | undefined;
   if (!screenMesh?.isMesh) return giveUp("model-invalid");
 
-  // The display's aspect (width / height), for the cover fit of the pictures.
-  const screenBox = new Box3().setFromObject(screenMesh);
-  const screenSize = screenBox.getSize(new Vector3());
-  const screenAspect = screenSize.x / screenSize.y;
+  // The display's aspect (width / height), for the cover fit of the pictures: from the profile where the screen is
+  // tilted in the model (its bounding box would be too low), otherwise from its bounding box.
+  const screenAspect =
+    options.screenAspect ??
+    (() => {
+      const size = new Box3().setFromObject(screenMesh).getSize(new Vector3());
+      return size.x / size.y;
+    })();
+
+  // The lid's hinge (an empty), and how far it may close (glTF extras → userData; 110° if the model does not say).
+  const lid = options.lidNode ? root.getObjectByName(options.lidNode) : undefined;
+  if (options.lidNode && !lid) return giveUp("model-invalid");
+  const closeDeg = Number(lid?.userData.close_deg) > 0 ? Number(lid?.userData.close_deg) : 110;
 
   // --- display material --------------------------------------------------------------------------------------------
   const blank = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
@@ -339,7 +355,7 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
   let cssWidth = 0;
   let cssHeight = 0;
   let pixelRatio = 1;
-  const view: Required<DeviceView> = { x: 0, top: 0, width: 0, height: 0, scale: 1, angleDeg: 0, pitchDeg: 0 };
+  const view: Required<DeviceView> = { x: 0, top: 0, width: 0, height: 0, scale: 1, angleDeg: 0, pitchDeg: 0, lidDeg: 0 };
   let shown = -1; // the screen in mapA
   let wanted = -1;
   let fade: { start: number; duration: number } | null = null;
@@ -411,6 +427,7 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
     const ay = view.top + view.height / 2 + (FRAME.aimY - 0.5) * view.height * scale;
     pivot.rotation.y = (view.angleDeg * Math.PI) / 180;
     pivot.rotation.x = (view.pitchDeg * Math.PI) / 180;
+    if (lid) lid.rotation.x = (Math.min(Math.max(view.lidDeg, 0), closeDeg) * Math.PI) / 180;
     applyFlat();
     // A lens whose optical axis always passes through the totem; it is moved on screen by shifting the projection,
     // so it looks the same wherever it stands (as in the stills, and as the character's camera does).
@@ -463,10 +480,12 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
         Math.abs(next.height - view.height) < 0.05 &&
         Math.abs(next.scale - view.scale) < 1e-4 &&
         Math.abs(next.angleDeg - view.angleDeg) < 1e-3 &&
-        Math.abs((next.pitchDeg ?? 0) - view.pitchDeg) < 1e-3;
+        Math.abs((next.pitchDeg ?? 0) - view.pitchDeg) < 1e-3 &&
+        Math.abs((next.lidDeg ?? 0) - view.lidDeg) < 1e-3;
       if (same) return;
       Object.assign(view, next);
       view.pitchDeg = next.pitchDeg ?? 0;
+      view.lidDeg = next.lidDeg ?? 0;
       requestRender();
     },
     showScreen(index, fadeMs) {
@@ -561,7 +580,7 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
         screenAspect,
         loaded: [...loaded.keys()],
       }),
-      three: { renderer, scene, camera, pivot, root, lights, display },
+      three: { renderer, scene, camera, pivot, root, lights, display, lid },
     },
   };
 

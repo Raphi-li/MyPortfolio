@@ -148,21 +148,23 @@ export function Caption({ text }: { text?: Localized }) {
 
 /**
  * Eyebrow in text/secondary with a dot in the project colour. `as="h2"`: the eyebrow is the section's heading (`id`:
- * for a section named by it).
+ * for a section named by it). `style`: e.g. room kept free for a mascot at the row's end.
  */
 export function Eyebrow({
   children,
   as: Tag = "p",
   className = "",
   id,
+  style,
 }: {
   children: string;
   as?: "p" | "h2";
   className?: string;
   id?: string;
+  style?: CSSProperties;
 }) {
   return (
-    <Tag id={id} className={`flex items-center gap-2 text-sm font-semibold tracking-tight ${muted} ${className}`}>
+    <Tag id={id} style={style} className={`flex items-center gap-2 text-sm font-semibold tracking-tight ${muted} ${className}`}>
       <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden="true" />
       {children}
     </Tag>

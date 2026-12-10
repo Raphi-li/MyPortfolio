@@ -35,9 +35,15 @@
 //   eased from the old spot's resting lower edge to the new one's: the phone pivots over its bottom edge. The display
 //   cross-fades a → b while p runs 0.45 → 0.55 (`screenBlend`, a pure function of p: the same both ways). `baseTop` is
 //   the box top without that drop: the contact shadow, the dots and the glow stay on the ground.
+// - "lid-close" (Beratungsassistenz – SGKB, .work/sgkb/handoff.md §4): the laptop closes its lid on the way and opens
+//   it on the other side. lidDeg = 110° · smoothstep(0, 0.42, p) for p ≤ 0.5, mirrored above (shut from 0.42 to
+//   0.58; layout.ts LID_CLOSE); yaw linear in p from a to b (right → left: −18° → +18°, so it is straight while
+//   shut; phones 0° → 0°, the lid closes in place). x eased from spot to spot, the top as "turn-front" (on the desktop
+//   both spots stand at the same height: the base stays on one line), no scale dip, full opacity. The display changes
+//   at p = 0.5 with a hard cut (no screenBlend), while the lid is shut – the same in both scroll directions.
 import type { DeviceCrossing, DeviceSide } from "../../../content/projects";
 import type { DeviceFrame, ModelPoint } from "./devices";
-import { DESKTOP_TRAVEL, PUCK_SLIDE, TRAVEL_SCALE_DIP, angleFor } from "./layout";
+import { DESKTOP_TRAVEL, LID_CLOSE, PUCK_SLIDE, TRAVEL_SCALE_DIP, angleFor } from "./layout";
 import type { RestAngles } from "./layout";
 
 /** The sticky element that holds a spot (desktop: the spot itself; phone: its stage), as measured now. */
@@ -111,6 +117,8 @@ export interface DevicePlacement {
   pitchDeg: number;
   /** The box top without the drop of a tipping device (= `top` except "puck-slide"): shadow, dots and glow keep to it. */
   baseTop: number;
+  /** How far a laptop's lid is closed, degrees (0 = open as modelled). 0 except "lid-close". */
+  lidDeg: number;
   opacity: number;
   /** The screen the display should show. */
   screen: number;
@@ -132,6 +140,12 @@ export const dipScale = (e: number, dip = TRAVEL_SCALE_DIP) => 1 - (1 - dip) * 4
  */
 export const spinEase = (p: number) => 0.5 * p + 0.5 * p * p * (3 - 2 * p);
 const smoothstep = (k: number) => k * k * (3 - 2 * k);
+/**
+ * "lid-close": how far the lid is closed at progress p (degrees): 110° · smoothstep(0, 0.42, p) up to p = 0.5 and the
+ * mirror image after it, so it is shut from p 0.42 to 0.58 and the same scrolling up as down.
+ */
+export const lidAngle = (p: number) =>
+  LID_CLOSE.closeDeg * smoothstep(clamp01(Math.min(p, 1 - p) / LID_CLOSE.shutAt));
 
 /**
  * How far below the aim point the device's lowest point is drawn, as a fraction of the box height, for a turn
@@ -175,6 +189,7 @@ const HIDDEN: DevicePlacement = {
   angleDeg: 0,
   pitchDeg: 0,
   baseTop: 0,
+  lidDeg: 0,
   opacity: 0,
   screen: -1,
   screenBlend: null,
@@ -193,6 +208,7 @@ export function place(input: ChoreographyInput): DevicePlacement {
   const { items, viewport, desktop, reducedMotion, restAngles } = input;
   const spin = input.crossing === "spin-360";
   const slide = input.crossing === "puck-slide";
+  const lid = input.crossing === "lid-close";
   const vh = viewport.height;
   const vw = viewport.width;
   if (items.length === 0 || vh <= 0 || vw <= 0) return HIDDEN;
@@ -272,6 +288,7 @@ export function place(input: ChoreographyInput): DevicePlacement {
       angleDeg: angleFor(item.side, desktop, restAngles),
       pitchDeg: 0,
       baseTop: top,
+      lidDeg: 0,
       opacity: 1,
       screen: screenAtRest(i),
       screenBlend: null,
@@ -318,9 +335,42 @@ export function place(input: ChoreographyInput): DevicePlacement {
       angleDeg,
       pitchDeg,
       baseTop,
+      lidDeg: 0,
       opacity: 1,
       screen: p < 0.5 ? a.screen : b.screen,
       screenBlend: amount > 0 && amount < 1 ? { from: a.screen, to: b.screen, amount } : null,
+      item: p < 0.5 ? k : k + 1,
+    };
+  };
+
+  /** "lid-close" between the spots k (a) and k + 1 (b) on opposite sides, at progress p (eased: e). */
+  const lidClose = (
+    k: number,
+    a: SpotInput,
+    b: SpotInput,
+    p: number,
+    e: number,
+    fromAngle: number,
+    toAngle: number,
+  ): DevicePlacement => {
+    const top = lerp(restTop(k), restTop(k + 1), e);
+    return {
+      visible: true,
+      phase: "travel",
+      progress: p,
+      crossing: true,
+      x: lerp(a.left + a.width / 2, b.left + b.width / 2, e),
+      top,
+      width: lerp(a.width, b.width, e),
+      height: lerp(a.height, b.height, e),
+      scale: 1,
+      angleDeg: lerp(fromAngle, toAngle, p),
+      pitchDeg: 0,
+      baseTop: top,
+      lidDeg: lidAngle(p),
+      opacity: 1,
+      screen: p < 0.5 ? a.screen : b.screen,
+      screenBlend: null,
       item: p < 0.5 ? k : k + 1,
     };
   };
@@ -346,6 +396,7 @@ export function place(input: ChoreographyInput): DevicePlacement {
     const fromAngle = angleFor(a.side, desktop, restAngles);
     const toAngle = angleFor(b.side, desktop, restAngles);
     if (slide && !sameSide && !reducedMotion) return puckSlide(k, a, b, p, e, fromAngle, toAngle);
+    if (lid && !sameSide && !reducedMotion) return lidClose(k, a, b, p, e, fromAngle, toAngle);
     // A full turn more, in the direction of travel (yaw increasing when travelling left).
     const angleDeg =
       spin && !sameSide && !reducedMotion
@@ -365,6 +416,7 @@ export function place(input: ChoreographyInput): DevicePlacement {
       angleDeg,
       pitchDeg: 0,
       baseTop: top,
+      lidDeg: 0,
       opacity: 1,
       screen,
       screenBlend: null,
@@ -389,6 +441,7 @@ export function place(input: ChoreographyInput): DevicePlacement {
       angleDeg: angleFor(a.side, desktop, restAngles),
       pitchDeg: 0,
       baseTop: restTop(k),
+      lidDeg: 0,
       opacity: 1 - e,
       screen: a.screen,
       screenBlend: null,
@@ -412,6 +465,7 @@ export function place(input: ChoreographyInput): DevicePlacement {
       angleDeg: angleFor(b.side, desktop, restAngles),
       pitchDeg: 0,
       baseTop: restTop(k + 1),
+      lidDeg: 0,
       opacity: e,
       screen: b.screen,
       screenBlend: null,
