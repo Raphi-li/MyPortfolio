@@ -6,6 +6,8 @@ The 3D character is rendered with [three.js](https://threejs.org/) used under [M
 
 The 3D totem on the SPRYTE project page was modelled from scratch by script in Raphaël Seiler's own Blender project. A model generated with Tripo served only as a visual reference; no Tripo geometry or texture is part of it. It is rendered with three.js, credited above.
 
+The 3D iPhone on the Retter-Pakete (Migros) project page is a derivative of the 3D model [Apple iPhone 18 Pro Max Burgundy 2026](https://sketchfab.com/3d-models/apple-iphone-18-pro-max-burgundy-2026-604acc18b5d5455d820a16359b45b003) by UnknownOrigin, used under the [Sketchfab Free Standard licence](https://sketchfab.com/licenses). Raphaël Seiler recoloured it to Cosmic Orange in Blender; the geometry and the model itself are not his work. The model page describes it as a non-official, fan-made visualisation. It is rendered with three.js, credited above. Apple and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries; this site is not affiliated with or endorsed by Apple.
+
 The archive screen of the SPRYTE mockup shows a collage of community pixel art from r/place, Reddit community.
 
 The glass of the menu pill and the switch pill follows the Liquid Glass recipe of [LiquidGlassSkill](https://github.com/stormaref/LiquidGlassSkill) by Aref Azizian, used under [MIT license](https://github.com/stormaref/LiquidGlassSkill/blob/main/LICENSE); its refraction layer was ported from the skill's Angular directive to a React hook (`src/app/components/shell/liquidGlass.ts`).

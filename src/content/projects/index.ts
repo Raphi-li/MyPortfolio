@@ -16,6 +16,11 @@ export type {
   DeviceStill,
   StoryChapter,
   StoryStep,
+  DeviceCrossing,
+  ChapterText,
+  SectionHeadings,
+  ProjectVideo,
+  VideoTrack,
 } from "./types";
 
 /** All projects, in display order (first = featured). To add a project, copy a project folder and list it here. */

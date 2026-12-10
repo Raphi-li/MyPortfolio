@@ -3,9 +3,10 @@
 // are device chapters (DeviceChapter: text column + device spot, sides alternating, starting right); Process,
 // Highlight and Testing stay as on the standard page, full width, and the device leaves for them (`data-device-gap`).
 // The 3D totem itself is one fixed layer (device/DeviceStage), loaded lazily: three.js never delays the first paint.
-import { ReactNode, Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+// Projects with `content.chapters` (Migros) get the chapter-block page instead (DeviceStoryPage).
+import { ReactNode, Suspense, lazy, useCallback, useRef, useState } from "react";
 import { Link } from "react-router";
-import { MotionConfig, motion, useReducedMotion } from "motion/react";
+import { MotionConfig, useReducedMotion } from "motion/react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import ClickSpark from "../ClickSpark";
 import { translations } from "../../translations";
@@ -13,25 +14,32 @@ import { useLanguage } from "../../context/LanguageContext";
 import { projects } from "../../../content/projects";
 import type { DeviceSide, Project, StoryChapter, StoryStep, TitledText } from "../../../content/projects";
 import type { DeviceStageStatus } from "../device/DeviceStage";
-import { DEVICE_ATTR, DEVICE_DESKTOP_QUERY } from "../device/layout";
+import { DEVICE_ATTR } from "../device/layout";
+import { isBuiltDevice } from "../device/devices";
 import figmaLogoImg from "../../../assets/shared/Figma-logo.svg";
 import { DeviceChapter } from "./DeviceChapter";
 import { StageBoundary } from "./StageBoundary";
 import { useEdgeFade } from "./useEdgeFade";
+import { DeviceStoryPage } from "./DeviceStoryPage";
 import {
   BackLink,
   Caption,
+  ChapterTitle,
+  Eyebrow,
   Figures,
+  GapSection,
   SectionTitle,
   Steps,
   accentVars,
-  ease,
   figureAlt,
   muted,
   primaryButton,
   secondaryButton,
+  statement,
   strong,
   tile,
+  useDeviceDesktop,
+  useIsDark,
 } from "./shared";
 
 const DeviceStage = lazy(() => import("../device/DeviceStage").then((module) => ({ default: module.DeviceStage })));
@@ -41,41 +49,10 @@ const CHAPTER_ORDER: StoryChapter[] = ["intro", "charter", "goal", "result", "re
 
 /** A project gets the device page when its device is built and it has the screens and the story for it. */
 export function isDevicePage(project: Project) {
-  return (
-    project.meta.device === "signage" && !!project.images.screens?.length && !!project.content.story?.length
-  );
+  return isBuiltDevice(project.meta.device) && !!project.images.screens?.length && !!project.content.story?.length;
 }
-
-function subscribeDesktop(onChange: () => void) {
-  const query = window.matchMedia(DEVICE_DESKTOP_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-const isDesktop = () => window.matchMedia(DEVICE_DESKTOP_QUERY).matches;
 
 /* ---------- text pieces ---------- */
-
-/** Eyebrow in text/secondary with a dot in the project colour. `as="h2"`: the eyebrow is the section's heading. */
-function Eyebrow({ children, as: Tag = "p", className = "" }: { children: string; as?: "p" | "h2"; className?: string }) {
-  return (
-    <Tag className={`flex items-center gap-2 text-sm font-semibold tracking-tight ${muted} ${className}`}>
-      <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-      {children}
-    </Tag>
-  );
-}
-
-/** Heading of a device chapter: as the section titles, smaller beside the device in the phone stage. */
-function ChapterTitle({ children }: { children: string }) {
-  return (
-    <h2 className={`mt-2 lg:mt-3 text-2xl lg:text-5xl font-semibold tracking-tight leading-[1.1] ${strong} break-words`}>
-      {children}
-    </h2>
-  );
-}
-
-/** Large statement text (charter, reflection): 24 px on desktop. */
-const statement = `text-xl lg:text-2xl font-semibold leading-[1.3] lg:leading-[1.2] ${strong}`;
 
 /** The results as a list instead of tiles (D7). Untitled entries stay paragraphs. */
 function ResultList({ value }: { value: string | TitledText[] }) {
@@ -92,25 +69,15 @@ function ResultList({ value }: { value: string | TitledText[] }) {
   );
 }
 
-/** A section between device chapters: no device (it leaves to its side). As on the standard page. */
-function GapSection({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <motion.section
-      {...{ [DEVICE_ATTR.gap]: "" }}
-      initial={{ opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.7, ease }}
-      className={`py-12 lg:py-16 ${className}`}
-    >
-      {children}
-    </motion.section>
-  );
-}
-
 /* ---------- page ---------- */
 
+/** A device page: the chapter-block page when the project has `content.chapters` (Migros), otherwise SPRYTE's. */
 export function DevicePage({ project }: { project: Project }) {
+  return project.content.chapters ? <DeviceStoryPage project={project} /> : <ScrollStoryPage project={project} />;
+}
+
+/** SPRYTE's device page. */
+function ScrollStoryPage({ project }: { project: Project }) {
   const { lang } = useLanguage();
   const t = translations[lang];
   const { meta, content, images, links } = project;
@@ -119,21 +86,14 @@ export function DevicePage({ project }: { project: Project }) {
   const title = content.title[lang];
 
   const reduceMotion = useReducedMotion() ?? false;
-  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop);
+  const desktop = useDeviceDesktop();
   const [status, setStatus] = useState<DeviceStageStatus>("loading");
   const onStatusChange = useCallback((next: DeviceStageStatus) => setStatus(next), []);
   const onStageError = useCallback(() => setStatus("failed"), []);
   const rootRef = useRef<HTMLDivElement>(null);
 
   // ClickSpark's colour follows the theme, as on the standard page.
-  const [isDark, setIsDark] = useState(false);
-  useEffect(() => {
-    const checkDarkMode = () => setIsDark(document.documentElement.classList.contains("dark"));
-    checkDarkMode();
-    const observer = new MutationObserver(checkDarkMode);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    return () => observer.disconnect();
-  }, []);
+  const isDark = useIsDark();
 
   const edgeFade = desktop && !reduceMotion;
   useEdgeFade(rootRef, edgeFade, `${lang}-${desktop}`);
@@ -144,6 +104,8 @@ export function DevicePage({ project }: { project: Project }) {
     goal: !!content.goal,
     result: !!content.result,
     reflection: !!content.reflection,
+    reserve: false,
+    pickup: false,
   };
   // The device chapters on this page, in page order; sides alternate starting right (all right under reduced motion).
   const deviceSteps = CHAPTER_ORDER.flatMap((chapter) => {

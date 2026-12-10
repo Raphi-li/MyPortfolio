@@ -1,12 +1,13 @@
 // Building blocks of the project detail page, shared by the standard page (pages/ProjectDetail.tsx) and the device
 // page (DevicePage.tsx). Moved here unchanged from ProjectDetail.tsx so both pages render them the same way.
-import { CSSProperties } from "react";
+import { CSSProperties, ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import { motion } from "motion/react";
 import { ArrowLeft, Check } from "lucide-react";
 import { translations } from "../../translations";
 import { useLanguage } from "../../context/LanguageContext";
 import type { Figure, Localized, TitledText } from "../../../content/projects";
+import { DEVICE_ATTR, DEVICE_DESKTOP_QUERY } from "../device/layout";
 
 export const ease = [0.22, 1, 0.36, 1] as const;
 export const muted = "text-[#5e5e63] dark:text-[#b8b8b8]";
@@ -56,8 +57,10 @@ export function BackLink() {
   );
 }
 
-export function SectionTitle({ children }: { children: string }) {
-  return <h2 className={`text-3xl md:text-5xl font-semibold tracking-tight ${strong} mb-8 md:mb-12`}>{children}</h2>;
+/** `size="large"`: 32 px on phones, 56 px from `lg` (the Migros chapter-block page, Figma 223:9776 / 232:11770); default 30 / 48 px (SPRYTE). */
+export function SectionTitle({ children, size = "default" }: { children: string; size?: "default" | "large" }) {
+  const sizes = size === "large" ? "text-[2rem] leading-[1.1] md:text-5xl lg:text-[3.5rem]" : "text-3xl md:text-5xl";
+  return <h2 className={`${sizes} font-semibold tracking-tight ${strong} mb-8 md:mb-12`}>{children}</h2>;
 }
 
 /** Untitled entries become intro paragraphs, titled ones become numbered tiles. */
@@ -132,4 +135,99 @@ export function Caption({ text }: { text?: Localized }) {
   const { lang } = useLanguage();
   if (!text) return null;
   return <p className="mt-3 text-sm text-[#a1a1a6]">{text[lang]}</p>;
+}
+
+/* ---------- device pages (DevicePage, DeviceStoryPage) ---------- */
+
+/** Eyebrow in text/secondary with a dot in the project colour. `as="h2"`: the eyebrow is the section's heading. */
+export function Eyebrow({ children, as: Tag = "p", className = "" }: { children: string; as?: "p" | "h2"; className?: string }) {
+  return (
+    <Tag className={`flex items-center gap-2 text-sm font-semibold tracking-tight ${muted} ${className}`}>
+      <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+      {children}
+    </Tag>
+  );
+}
+
+/**
+ * Heading of a device chapter: as the section titles, smaller beside the device in the phone stage.
+ * `size="large"`: 56 px from `lg` (Migros, Figma chapter block 222:9776); default 48 px (SPRYTE).
+ * `className`: extra classes (Migros: hyphenation in the narrow phone head column).
+ */
+export function ChapterTitle({
+  children,
+  size = "default",
+  className,
+}: {
+  children: string;
+  size?: "default" | "large";
+  className?: string;
+}) {
+  return (
+    <h2
+      className={`mt-2 lg:mt-3 text-2xl ${size === "large" ? "lg:text-[3.5rem]" : "lg:text-5xl"} font-semibold tracking-tight leading-[1.1] ${strong} break-words${
+        className ? ` ${className}` : ""
+      }`}
+    >
+      {children}
+    </h2>
+  );
+}
+
+/** Large statement text (charter, reflection): 24 px on desktop. */
+export const statement = `text-xl lg:text-2xl font-semibold leading-[1.3] lg:leading-[1.2] ${strong}`;
+
+/** A section between device chapters: no device (it leaves to its side). As on the standard page. */
+export function GapSection({
+  children,
+  className = "",
+  id,
+  tabIndex,
+  padding = "py-12 lg:py-16",
+}: {
+  children: ReactNode;
+  className?: string;
+  /** Vertical padding (default as the standard page; the Migros page uses 96 px from `lg`, Figma 223:9776). */
+  padding?: string;
+  /** Anchor of the section; with `tabIndex={-1}` also a target for the focus after a jump to it. */
+  id?: string;
+  tabIndex?: number;
+}) {
+  return (
+    <motion.section
+      {...{ [DEVICE_ATTR.gap]: "" }}
+      id={id}
+      tabIndex={tabIndex}
+      initial={{ opacity: 0, y: 40 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-80px" }}
+      transition={{ duration: 0.7, ease }}
+      className={`${padding} ${className}`}
+    >
+      {children}
+    </motion.section>
+  );
+}
+
+function subscribeDesktop(onChange: () => void) {
+  const query = window.matchMedia(DEVICE_DESKTOP_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+const isDesktop = () => window.matchMedia(DEVICE_DESKTOP_QUERY).matches;
+
+/** True from the device pages' desktop breakpoint (`lg`, DEVICE_DESKTOP_QUERY). */
+export const useDeviceDesktop = () => useSyncExternalStore(subscribeDesktop, isDesktop);
+
+/** True while the site is in dark mode (the `dark` class on <html>); ClickSpark's colour follows it. */
+export function useIsDark() {
+  const [isDark, setIsDark] = useState(false);
+  useEffect(() => {
+    const checkDarkMode = () => setIsDark(document.documentElement.classList.contains("dark"));
+    checkDarkMode();
+    const observer = new MutationObserver(checkDarkMode);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+  return isDark;
 }

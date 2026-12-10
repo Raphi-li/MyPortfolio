@@ -1,5 +1,7 @@
-// The 3D totem: plain three.js, no React. Reached only through the dynamic import() in DeviceStage.tsx (runtime.ts),
-// so three.js, the GLB loader and the meshopt decoder stay out of the project page's first paint.
+// The 3D device (SPRYTE's totem, the Migros iPhone – one engine, the device's profile from devices.ts): plain three.js,
+// no React. Reached only through the dynamic import() in DeviceStage.tsx (runtime.ts), so three.js, the GLB loader and
+// the meshopt decoder stay out of the project page's first paint. The model's URL comes from the profile's own lazy
+// import, fetched alongside.
 //
 // Renders on demand: one frame per placement change, a short run of frames while the display cross-fades, nothing in
 // between – no idle loop. One WebGL context; the 3D character is not on project pages.
@@ -33,8 +35,7 @@ import type { Material, Texture } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import modelUrl from "../../../assets/devices/DigitalSignage.glb?url";
-import { TOTEM_FRAME } from "./layout";
+import type { DeviceFrame, DeviceLook } from "./devices";
 
 export type DeviceFailure = "webgl-unavailable" | "model-load-failed" | "model-invalid" | "aborted";
 
@@ -50,6 +51,13 @@ export class DeviceEngineError extends Error {
 }
 
 export interface DeviceEngineOptions {
+  /** The model (GLB) URL, from the device profile's `model()`. */
+  modelUrl: string;
+  /** Name of the mesh that shows the screen pictures. */
+  screenMesh: string;
+  /** Framing and look of the device (devices.ts). */
+  frame: DeviceFrame;
+  look: DeviceLook;
   /** The display pictures (URLs), by screen index. */
   screens: string[];
   maxPixelRatio?: number;
@@ -88,23 +96,9 @@ export interface DeviceEngine {
   };
 }
 
-// --- look: after media/blender/render_totem.py (TOTEM_LIGHT = "0.46,180,48,110") ---------------------------------------
+// --- look: after the stills' render scripts (devices.ts `look`) -------------------------------------------------------
 // Blender (Z up, camera on −Y) → three (Y up, camera on +Z): (x, y, z) → (x, z, −y). Area lights aimed at the aim
-// point; as directional lights their intensity is the irradiance they give there, P / (π d²).
-const AIM = new Vector3(0, TOTEM_FRAME.aimHeightM, 0);
-const LIGHTS = [
-  { name: "key", position: [-2.6, 3.4, 3.2], power: 180 }, // upper left, in front (the side of the text)
-  { name: "fill", position: [3.0, 1.2, 2.4], power: 48 }, // right, low
-  { name: "rim", position: [1.2, 3.0, -3.0], power: 110 }, // behind, top
-] as const;
-/** Uniform grey world: colour × strength (linear). */
-const WORLD = { color: [0.78, 0.79, 0.82], strength: 0.46 } as const;
-/**
- * Overall correction of the light intensities (1 = the physical conversion above). 0.85 matched the desktop still
- * best (mean difference 3/255 over the totem box; the stills' ray-traced shadow of the frame on the base top is not
- * reproduced, so that surface stays a little brighter here).
- */
-const LIGHT_GAIN = 0.85;
+// point; as directional lights their intensity is the irradiance they give there, P / (π d²), times the device's gain.
 
 const VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -133,6 +127,8 @@ const smooth = (k: number) => k * k * (3 - 2 * k);
 
 export async function createDeviceEngine(canvas: HTMLCanvasElement, options: DeviceEngineOptions): Promise<DeviceEngine> {
   const maxPixelRatio = options.maxPixelRatio ?? 2;
+  const { frame: FRAME, look: LOOK } = options;
+  const AIM = new Vector3(0, FRAME.aimHeightM, 0);
 
   // --- renderer (see the note at the top) --------------------------------------------------------------------------
   let renderer: WebGLRenderer;
@@ -156,14 +152,14 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
   try {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
-    gltf = await loader.loadAsync(modelUrl);
+    gltf = await loader.loadAsync(options.modelUrl);
   } catch (error) {
     return giveUp("model-load-failed", error);
   }
   if (options.signal?.aborted) return giveUp("aborted");
 
   const root = gltf.scene;
-  const screenMesh = root.getObjectByName("Screen") as Mesh | undefined;
+  const screenMesh = root.getObjectByName(options.screenMesh) as Mesh | undefined;
   if (!screenMesh?.isMesh) return giveUp("model-invalid");
 
   // The display's aspect (width / height), for the cover fit of the pictures.
@@ -194,7 +190,7 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
 
   // --- scene -------------------------------------------------------------------------------------------------------
   const scene = new Scene();
-  const pivot = new Group(); // carries the turn; the totem's origin is the centre of its base
+  const pivot = new Group(); // carries the turn; the model's origin (totem: centre of its base; phone: its centre)
   pivot.add(root);
   scene.add(pivot);
 
@@ -202,33 +198,29 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
   const pmrem = new PMREMGenerator(renderer);
   const worldScene = new Scene();
   worldScene.background = new Color().setRGB(
-    WORLD.color[0] * WORLD.strength,
-    WORLD.color[1] * WORLD.strength,
-    WORLD.color[2] * WORLD.strength,
+    LOOK.world.color[0] * LOOK.world.strength,
+    LOOK.world.color[1] * LOOK.world.strength,
+    LOOK.world.color[2] * LOOK.world.strength,
   );
   const envTarget = pmrem.fromScene(worldScene);
   pmrem.dispose();
   scene.environment = envTarget.texture;
 
   // Lights fixed to the camera (the camera never turns, only the totem does).
-  const lights = LIGHTS.map(({ name, position, power }) => {
+  const lights = LOOK.lights.map(({ name, position, power }) => {
     const light = new DirectionalLight(0xffffff, 0);
     light.name = name;
     light.position.set(position[0], position[1], position[2]);
     light.target.position.copy(AIM);
     const d2 = light.position.distanceToSquared(AIM);
-    light.intensity = (LIGHT_GAIN * power) / (Math.PI * d2);
+    light.intensity = (LOOK.gain * power) / (Math.PI * d2);
     scene.add(light, light.target);
     return light;
   });
 
-  const camera = new PerspectiveCamera(20, 1, TOTEM_FRAME.distanceM - 1.5, TOTEM_FRAME.distanceM + 1.5);
-  const elevation = (TOTEM_FRAME.elevationDeg * Math.PI) / 180;
-  camera.position.set(
-    0,
-    AIM.y + Math.sin(elevation) * TOTEM_FRAME.distanceM,
-    Math.cos(elevation) * TOTEM_FRAME.distanceM,
-  );
+  const camera = new PerspectiveCamera(20, 1, FRAME.distanceM - FRAME.clipM, FRAME.distanceM + FRAME.clipM);
+  const elevation = (FRAME.elevationDeg * Math.PI) / 180;
+  camera.position.set(0, AIM.y + Math.sin(elevation) * FRAME.distanceM, Math.cos(elevation) * FRAME.distanceM);
   camera.lookAt(AIM);
   // Compile the shader programs before the totem is shown, not in its first visible frame (that would stall the
   // hand-over fade): in parallel where the browser offers KHR_parallel_shader_compile, otherwise right here
@@ -336,15 +328,15 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
       else requestRender();
     }
     const scale = view.scale;
-    const pxPerMetre = (view.height * scale) / TOTEM_FRAME.boxHeightM;
+    const pxPerMetre = (view.height * scale) / FRAME.boxHeightM;
     // The aim point on screen: the box scaled about its centre.
-    const ax = view.x + (TOTEM_FRAME.aimX - 0.5) * view.width * scale;
-    const ay = view.top + view.height / 2 + (TOTEM_FRAME.aimY - 0.5) * view.height * scale;
+    const ax = view.x + (FRAME.aimX - 0.5) * view.width * scale;
+    const ay = view.top + view.height / 2 + (FRAME.aimY - 0.5) * view.height * scale;
     pivot.rotation.y = (view.angleDeg * Math.PI) / 180;
     // A lens whose optical axis always passes through the totem; it is moved on screen by shifting the projection,
     // so it looks the same wherever it stands (as in the stills, and as the character's camera does).
     camera.aspect = cssWidth / cssHeight;
-    camera.fov = (2 * Math.atan(cssHeight / pxPerMetre / (2 * TOTEM_FRAME.distanceM)) * 180) / Math.PI;
+    camera.fov = (2 * Math.atan(cssHeight / pxPerMetre / (2 * FRAME.distanceM)) * 180) / Math.PI;
     camera.setViewOffset(cssWidth, cssHeight, cssWidth / 2 - ax, cssHeight / 2 - ay, cssWidth, cssHeight);
     renderer.render(scene, camera);
   }

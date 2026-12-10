@@ -1,25 +1,19 @@
 // Sizes and positions shared by the project page (ProjectDetail: chapters, device spots, sticky phone stages) and the
-// 3D device layer (DeviceStage). One place, so the 3D totem, the fallback stills and the empty spot boxes agree.
+// 3D device layer (DeviceStage). One place, so the 3D device, the fallback stills and the empty spot boxes agree.
 // Values from the build notes (".work/…/handoff.md", sections 3, 5, 6); the ones marked ASSUMPTION are the designer's.
+// What differs per device (box sizes, framing, shadow, glow strength, lights) is in devices.ts.
 
 import type { DeviceSide } from "../../../content/projects";
 
 /** Desktop layout from Tailwind `lg` up; below that the phone layout with sticky stages. */
 export const DEVICE_DESKTOP_QUERY = "(min-width: 1024px)";
 
-/** Aspect (width / height) of the totem box = of the fallback stills (desktop 698 × 1400, phone 504 × 1011). */
-export const TOTEM_BOX_ASPECT = 349 / 700;
-
 /**
- * Desktop: the totem box. Height about 78 % of the window (ASSUMPTION, clamped 520–760 px), width from the aspect.
- * The spot is sticky: it stays in view while its chapter is read; `top` centres it in the window, 18 px lower than
- * the exact middle so it clears the logo (top 118 px at 900 px window height).
+ * Desktop: the device box (its sizes per device: devices.ts `desktopSpot`). The spot is sticky: it stays in view while
+ * its chapter is read.
  */
 export const DESKTOP_SPOT = {
-  heightCss: "clamp(520px, 78vh, 760px)",
-  widthCss: `calc(clamp(520px, 78vh, 760px) * ${349 / 700})`,
-  stickyTopCss: "calc((100vh - clamp(520px, 78vh, 760px)) / 2 + 18px)",
-  /** Turn of the totem (degrees about the vertical axis): the display faces the text column. */
+  /** Turn of the device (degrees about the vertical axis): the display faces the text column. */
   angleDeg: 28,
   /** Text column width. */
   textColumnPx: 520,
@@ -45,7 +39,7 @@ export const PHONE_STAGE = {
    * further out (falloff stops, theme.css defaults 35 % / 68 %), so it reads like M1/M2.
    */
   glow: { widthCss: "var(--glow-size-mobile, 568px)", midStop: "50%", farStop: "80%" },
-  spot: { widthPx: 168, heightPx: 337, sideInsetPx: 24 },
+  /** The spot's size per device: devices.ts `phoneSpot`. */
   headColumnPx: 158,
   angleDeg: 14,
 } as const;
@@ -107,53 +101,33 @@ export const SCREEN_FADE_MS = 300;
 export const SCREEN_FADE_REDUCED_MS = 200;
 
 /**
- * How the totem fills its box – the framing of the fallback stills, so that the 3D totem at rest covers its still.
- * The stills are an 838 × 1681 crop (x 181, y 84) of 1200 × 1800 Blender renders (media/blender/render_totem.py):
- * 85 mm lens on a 36 mm high sensor, aimed at the point 0.83 m above the base centre from 5° above, the full
- * render height being 1.92 m at that point. Measured from the renders, not assumed.
+ * The contact shadow's paint, the same under the 3D device and under a still (so the hand-over does not change it).
+ * Its box and `--device-shadow` strength per device: devices.ts `shadow`.
  */
-export const TOTEM_FRAME = {
-  /** Height of the box in metres at the aim point (1681 / 1800 × 1.92 m). */
-  boxHeightM: (1681 / 1800) * 1.92,
-  /** Where the aim point lies in the box, as fractions of its width and height ((600 − 181) / 838, (900 − 84) / 1681). */
-  aimX: (600 - 181) / 838,
-  aimY: (900 - 84) / 1681,
-  /** The aim point above the base centre (m) and the camera's elevation (degrees). */
-  aimHeightM: 0.83,
-  elevationDeg: 5,
-  /** Distance camera → aim point (m): half the 1.92 m frame over tan(atan(18 / 85)). */
-  distanceM: 0.96 / (18 / 85),
-  /** Lower edge of the base in the box (fraction of its height; 1668 / 1681 at ±28°). */
-  baseBottom: 1668 / 1681,
-} as const;
-
-/** CSS contact shadow under the base, in fractions of the totem box (ASSUMPTION, matched by eye against D01/D03). */
-export const CONTACT_SHADOW = { width: 0.94, height: 0.07, centerY: 0.975 } as const;
-/** The contact shadow's paint, the same under the 3D totem and under a still (so the hand-over does not change it). */
 export const SHADOW_GRADIENT =
   "radial-gradient(closest-side, rgb(0 0 0 / var(--device-shadow)), rgb(0 0 0 / calc(var(--device-shadow) * 0.4)) 55%, transparent 100%)";
-/** Sets `--device-shadow` for the light and the dark theme. */
-export const SHADOW_STRENGTH_CLASS = "[--device-shadow:0.3] dark:[--device-shadow:0.6]";
+
+/** CSS for a device's contact shadow: its own paint (devices.ts `shadow.paint`) or SHADOW_GRADIENT. */
+export const shadowPaint = (paint?: { background: string; mask: string }) =>
+  paint
+    ? { background: paint.background, maskImage: paint.mask, WebkitMaskImage: paint.mask }
+    : { background: SHADOW_GRADIENT };
 
 /**
  * The glow in the project colour behind the device: desktop one fixed layer that follows the totem (DeviceStage),
- * phone one per sticky stage (DeviceChapter). The colour is mixed towards the page colour, like the one-pager's tints;
- * `glowVars()` gives both themes' colours, `GLOW_COLOR_CLASS` picks the theme's one as `--device-glow`.
+ * phone one per sticky stage (DeviceChapter). The device's `glowVars()` (devices.ts) gives both themes' centre colours,
+ * `GLOW_COLOR_CLASS` picks the theme's one as `--device-glow`.
  */
 export const GLOW_GRADIENT =
   "radial-gradient(closest-side, var(--device-glow) 0%, " +
   "color-mix(in srgb, var(--device-glow) var(--glow-falloff-mid-strength, 58%), transparent) var(--glow-falloff-mid-stop, 35%), " +
   "color-mix(in srgb, var(--device-glow) var(--glow-falloff-far-strength, 20%), transparent) var(--glow-falloff-far-stop, 68%), " +
   "transparent 100%)";
-export const glowVars = (color: string) => ({
-  "--device-glow-light": `color-mix(in oklch, ${color} 38%, white)`,
-  "--device-glow-dark": `color-mix(in oklch, ${color} 34%, black)`,
-});
 export const GLOW_COLOR_CLASS = "[--device-glow:var(--device-glow-light)] dark:[--device-glow:var(--device-glow-dark)]";
 /** No glow with reduced transparency or forced colours (plain page colour). */
 export const GLOW_HIDDEN_CLASS = "[@media(prefers-reduced-transparency:reduce)]:hidden forced-colors:hidden";
 
-/** Desktop progress dots: gap between the lower edge of the base and the dots (px). */
+/** Desktop progress dots: gap between the device's dots anchor (devices.ts `frame.dotsAnchor`) and the dots (px). */
 export const DOTS_GAP_PX = 20;
 
 /**
@@ -176,9 +150,16 @@ export const DESKTOP_TRAVEL = {
   exitCentre: { right: 1.15, left: -0.15 },
 } as const;
 
-/** Rotation of the totem in degrees for a side: right = turned towards text on the left (negative), left = positive. */
-export const angleFor = (side: DeviceSide, desktop: boolean) =>
-  (side === "right" ? -1 : 1) * (desktop ? DESKTOP_SPOT.angleDeg : PHONE_STAGE.angleDeg);
+/** Turn at rest per layout (degrees); devices.ts `restAngles` per device. */
+export interface RestAngles {
+  desktop: number;
+  phone: number;
+}
+const DEFAULT_ANGLES: RestAngles = { desktop: DESKTOP_SPOT.angleDeg, phone: PHONE_STAGE.angleDeg };
+
+/** Rotation of the device in degrees for a side: right = turned towards text on the left (negative), left = positive. */
+export const angleFor = (side: DeviceSide, desktop: boolean, angles: RestAngles = DEFAULT_ANGLES) =>
+  (side === "right" ? -1 : 1) * (desktop ? angles.desktop : angles.phone);
 
 /**
  * DOM contract between the page and the 3D layer (see .work/spryte-3d-totem/contracts.md):
