@@ -104,8 +104,11 @@ function ScrollStoryPage({ project }: { project: Project }) {
     goal: !!content.goal,
     result: !!content.result,
     reflection: !!content.reflection,
+    // Chapters of the chapter-block page (DeviceStoryPage): never on this page.
     reserve: false,
     pickup: false,
+    commentator: false,
+    tuning: false,
   };
   // The device chapters on this page, in page order; sides alternate starting right (all right under reduced motion).
   const deviceSteps = CHAPTER_ORDER.flatMap((chapter) => {

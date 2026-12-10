@@ -7,7 +7,8 @@ export type TitledText = { title: string; desc: string };
 
 /**
  * The 3D prop a project's detail page shows its screens on. Built: "signage" (the digital-signage totem) and
- * "iphone-orange" (iPhone 18 Pro Max in Cosmic Orange, a recoloured third-party model – see ATTRIBUTIONS.md). Each
+ * "iphone-orange" (iPhone 18 Pro Max in Cosmic Orange, a recoloured third-party model) and "iphone-burgundy" (the same
+ * third-party model in its original colour) – see ATTRIBUTIONS.md. Each
  * device is one entry of the device registry (app/components/device), so its model can be replaced on its own. A project without a device – or with one that is not built yet – keeps the
  * standard detail page.
  */
@@ -19,8 +20,10 @@ export type DeviceId = "signage" | "iphone-orange" | "imac" | "macbook" | "iphon
  *   (SPRYTE, the default).
  * - "spin-360": a full turn plus the change of side, in the direction of travel; the screen changes with a hard cut
  *   while the back faces the viewer (Migros).
+ * - "puck-slide": the device tips back over its bottom edge until it lies almost flat (screen up), slides across and
+ *   gets up on the other side; the screen changes while it lies flat (SCRJ Lakers).
  */
-export type DeviceCrossing = "turn-front" | "spin-360";
+export type DeviceCrossing = "turn-front" | "spin-360" | "puck-slide";
 
 /** The side of the page the device stands on in a chapter; the text column is on the other side. */
 export type DeviceSide = "left" | "right";
@@ -49,10 +52,20 @@ export interface DeviceScreen {
 
 /**
  * The chapters of a device page. SPRYTE: intro · charter · goal · result · reflection. Chapter-block pages (Migros,
- * `content.chapters`): intro · charter · reserve · pickup · result – the page file fixes the order and the sections
- * between them.
+ * `content.chapters`): intro · charter · reserve · pickup · result (Migros) or intro · charter · commentator · tuning
+ * · result (SCRJ Lakers) – the page file fixes the order and the sections between them; `commentator` takes the place
+ * of `reserve`, `tuning` the place of `pickup`.
  */
-export type StoryChapter = "intro" | "charter" | "goal" | "result" | "reflection" | "reserve" | "pickup";
+export type StoryChapter =
+  | "intro"
+  | "charter"
+  | "goal"
+  | "result"
+  | "reflection"
+  | "reserve"
+  | "pickup"
+  | "commentator"
+  | "tuning";
 
 /** Text of one device chapter on a chapter-block page: eyebrow, optional heading (h2), body paragraphs. */
 export interface ChapterText {
@@ -64,7 +77,10 @@ export interface ChapterText {
 }
 
 /** A section heading that is project copy (the eyebrow word comes from the page's translations). */
-export type SectionHeadings = Partial<Record<"process" | "concept" | "film", Localized>>;
+export type SectionHeadings = Partial<Record<"process" | "concept" | "film" | "awards", Localized>>;
+
+/** Project copy that replaces the page's own eyebrow word of a section, e.g. "Concept" instead of "Store concept". */
+export type SectionEyebrows = Partial<Record<"process" | "concept" | "film" | "awards", Localized>>;
 
 /** A subtitle track of a video (WebVTT). */
 export interface VideoTrack {
@@ -146,6 +162,15 @@ export interface ProjectContent {
   chapters?: Partial<Record<StoryChapter, ChapterText>>;
   /** Section headings (h2) that are project copy, e.g. process "From problem to idea.". */
   headings?: SectionHeadings;
+  /** Eyebrow words that are project copy (default: the page's translations). */
+  eyebrows?: SectionEyebrows;
+  /** Chapter-block device pages: show the project's own awards as a block after the result chapter. */
+  showAwards?: boolean;
+  /**
+   * Chapter-block device pages with four process steps and a test: the test tile (05) is wider than the steps, for a
+   * long test text (desktop 272 : 180 px of the 1056 px row, SCRJ Lakers). Default: five equal tiles (Migros).
+   */
+  wideTestTile?: boolean;
   /** Store concept / service concept tiles (numbered 01…). */
   concept?: Localized<TitledText[]>;
   /** A film, shown in its own section (id="film") – on chapter-block pages inside the dark highlight card. */
@@ -183,8 +208,24 @@ export interface ProjectImages {
   gallery: string[];
   /** Device pages only: the pictures for the device's display, referenced by index from `content.story`. */
   screens?: DeviceScreen[];
-  /** Figure beside the reflection at the page end (chapter-block pages), e.g. a film still with a caption. */
+  /**
+   * Figure beside the reflection at the page end (chapter-block pages), e.g. a film still with a caption. Left out:
+   * the ending is text only.
+   */
   reflectionFigure?: Figure;
+  /** Chapter-block pages: stages of the design shown side by side in one panel under the process tiles. */
+  processStages?: { stages: StageFigure[]; caption?: Localized };
+}
+
+/** One stage of a process figure: a picture with a two-line label (e.g. "01 · Wireframe" / "Hand-drawn, version 2"). */
+export interface StageFigure {
+  src: string;
+  alt: Localized;
+  title: Localized;
+  detail: Localized;
+  /** Intrinsic size of the picture (px). */
+  width: number;
+  height: number;
 }
 
 export interface Award {
@@ -193,9 +234,16 @@ export interface Award {
   title: Localized;
   /** e.g. "3. Platz" */
   result: Localized;
+  /**
+   * The line under the result in a project page's awards block, e.g. "Audience vote". Default: the part of `result`
+   * after " · ". Not used by the home Awards section.
+   */
+  detail?: Localized;
   date: Localized;
   description: Localized;
   image?: string;
+  /** Alt text of the photo in a project page's awards block (the home Awards section keeps using the title). */
+  imageAlt?: Localized;
   link: string;
 }
 

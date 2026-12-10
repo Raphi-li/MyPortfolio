@@ -8,7 +8,8 @@
 // <body> isolates, so z −1 / −2 still paint above the page colour):
 //   page colour (<body>)
 //   · phone stage backdrops on low windows, z −2 (DeviceChapter; where the stages are not sticky)
-//   · glow, fixed, z −1 (desktop; phones: per stage backdrop): radial glow in the project colour, x follows the totem
+//   · glow, fixed, z −1 (desktop; phones: per stage backdrop): radial glow in the project colour, x follows the totem;
+//     over a `data-device-glow="centre"` section (no device) in the middle of the window, on phones too
 //   · [device layer while changing sides, desktop and low phone windows: z −1, after the glow in the DOM]
 //   · page content: every text block, the stills; no fill anywhere between <body> and the text (transparent)
 //   · ClickSpark sparks z 10 (desktop) · phone stage backdrops z 10 (page colour + glow; the text scrolls under them)
@@ -48,6 +49,7 @@ import {
   GLOW_COLOR_CLASS,
   GLOW_GRADIENT,
   GLOW_HIDDEN_CLASS,
+  PUCK_SLIDE,
   SCREEN_FADE_MS,
   SCREEN_FADE_REDUCED_MS,
   shadowPaint,
@@ -87,6 +89,7 @@ function subscribeDesktop(listener: () => void) {
 const isDesktop = () => window.matchMedia(DEVICE_DESKTOP_QUERY).matches;
 
 const isVisiblePlacement = (p: DevicePlacement | null) => !!p && p.visible && p.opacity > 0.02;
+const isDarkTheme = () => document.documentElement.classList.contains("dark");
 
 /** The top fade's veil on the device layer, 0 (none, no mask at all) … 1 (as the fade). */
 function setVeil(layer: HTMLElement, veil: number) {
@@ -120,6 +123,7 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
   const shadowRef = useRef<HTMLDivElement>(null);
   const dotsRef = useRef<HTMLDivElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
+  const glowWrapRef = useRef<HTMLDivElement>(null);
 
   // Read by the frame loop (outside React).
   const engineRef = useRef<DeviceEngine | null>(null);
@@ -150,6 +154,8 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
     let timeline: Timeline | null = null;
     let frame = 0;
     let wasVisible = false;
+    /** Sections that keep the glow in the middle of the window (DEVICE_ATTR.glowCentre="centre"). */
+    let glowCentres: HTMLElement[] = [];
 
     const ensureTimeline = () => {
       const root = rootRef.current;
@@ -172,6 +178,7 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
         reducedMotion: reduced,
         crossing: move,
         restAngles: prof.restAngles,
+        ...(move === "puck-slide" && prof.lowPoints && { pivot: { points: prof.lowPoints, frame: prof.frame } }),
       };
       const p = place(input);
       itemsRef.current = items;
@@ -185,13 +192,15 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
       const ramp = p.crossing ? Math.min(p.progress, 1 - p.progress) / DEVICE_VEIL_RAMP : 0;
       const behind = ramp >= 1;
 
-      // Contact shadow and dots: the box scaled about its centre.
+      // Contact shadow and dots: the box scaled about its centre – on the ground (`baseTop`) while it tips back; the
+      // shadow widens as it lies flat (PUCK_SLIDE.shadow).
       const s = p.scale;
-      const cy = p.top + p.height / 2;
+      const cy = p.baseTop + p.height / 2;
+      const flat = p.pitchDeg / -PUCK_SLIDE.pitchDeg;
       const shadow = shadowRef.current;
       if (shadow) {
-        const w = prof.shadow.width * p.width * s;
-        const h = prof.shadow.height * p.height * s;
+        const w = prof.shadow.width * p.width * s * (flat ? 1 + (PUCK_SLIDE.shadow.width - 1) * flat : 1);
+        const h = prof.shadow.height * p.height * s * (flat ? 1 + (PUCK_SLIDE.shadow.height - 1) * flat : 1);
         const y = cy + (prof.shadow.centerY - 0.5) * p.height * s;
         shadow.style.transform = `translate3d(${p.x - w / 2}px, ${y - h / 2}px, 0) scale(${w / 100}, ${h / 100})`;
         shadow.style.opacity = visible ? String(p.opacity) : "0";
@@ -201,14 +210,34 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
         const y = cy + (prof.frame.dotsAnchor - 0.5) * p.height * s + DOTS_GAP_PX;
         dots.style.transform = `translate3d(${p.x}px, ${y}px, 0) translateX(-50%)`;
         // While changing sides the dots fade out towards the half-way point (they would cross the next heading).
-        const travel = p.phase === "travel" && p.scale < 1 ? Math.abs(1 - 2 * easeInOut(p.progress)) : 1;
+        const travel =
+          p.phase === "travel" && (p.scale < 1 || p.pitchDeg !== 0) ? Math.abs(1 - 2 * easeInOut(p.progress)) : 1;
         dots.style.opacity = visible ? String(p.opacity * travel) : "0";
       }
       const glow = glowRef.current;
       if (glow) {
-        const dy = prof.desktopGlow?.followY ? p.top + p.height / 2 - layer.clientHeight / 2 : 0;
-        if (p.visible) glow.style.transform = `translate3d(${p.x - layer.clientWidth / 2}px, ${dy}px, 0)`;
-        glow.style.opacity = p.visible ? String(p.opacity) : "0";
+        // A glow-centre section across the middle of the window (and no device on the desktop): the glow in the middle
+        // of the window. From the middle, not from its first pixel: the section before it (Lakers' awards) has none.
+        const middle = layer.clientHeight / 2;
+        const centre =
+          glowCentres.length > 0 && (!isDesk || !p.visible) && glowCentres.some((el) => {
+            const box = el.getBoundingClientRect();
+            return box.top < middle && box.bottom > middle;
+          });
+        const wrap = glowWrapRef.current;
+        // Phones: the stages paint their own glow; this one shows only over a glow-centre section.
+        const wrapDisplay = !isDesk && glowCentres.length > 0 ? "flex" : "";
+        if (wrap && wrap.style.display !== wrapDisplay) wrap.style.display = wrapDisplay;
+        if (centre) {
+          glow.style.transform = "translate3d(0px, 0px, 0)";
+          glow.style.opacity = "1";
+        } else if (!isDesk && glowCentres.length > 0) {
+          glow.style.opacity = "0";
+        } else {
+          const dy = prof.desktopGlow?.followY ? p.baseTop + p.height / 2 - layer.clientHeight / 2 : 0;
+          if (p.visible) glow.style.transform = `translate3d(${p.x - layer.clientWidth / 2}px, ${dy}px, 0)`;
+          glow.style.opacity = p.visible ? String(p.opacity) : "0";
+        }
       }
       if (canvasRef.current) canvasRef.current.style.opacity = String(p.opacity);
 
@@ -221,12 +250,27 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
       if (engine) {
         engine.setActive(visible && !document.hidden);
         if (visible) {
-          engine.setView({ x: p.x, top: p.top, width: p.width, height: p.height, scale: s, angleDeg: p.angleDeg });
+          engine.setView({
+            x: p.x,
+            top: p.top,
+            width: p.width,
+            height: p.height,
+            scale: s,
+            angleDeg: p.angleDeg,
+            pitchDeg: p.pitchDeg,
+          });
           // Out of view the display changes at once (it comes back with the new screen already on). "spin-360": always
           // a hard cut – while travelling it comes at p = 0.5, with the back to the viewer; under reduced motion a
-          // plain swap (handoff §4, §9).
-          const fadeMs = !wasVisible || move === "spin-360" ? 0 : reduced ? SCREEN_FADE_REDUCED_MS : SCREEN_FADE_MS;
-          engine.showScreen(p.screen, fadeMs);
+          // plain swap (handoff §4, §9). "puck-slide": the cross-fade follows the scroll (screenBlend); otherwise
+          // a plain swap too.
+          const fadeMs =
+            !wasVisible || move === "spin-360" || move === "puck-slide"
+              ? 0
+              : reduced
+                ? SCREEN_FADE_REDUCED_MS
+                : SCREEN_FADE_MS;
+          if (p.screenBlend) engine.blendScreens(p.screenBlend.from, p.screenBlend.to, p.screenBlend.amount);
+          else engine.showScreen(p.screen, fadeMs);
           // The neighbours' pictures only once the 3D totem has taken over: their upload is synchronous and would
           // stall the hand-over fade (finishHandover preloads them right after it).
           if (statusRef.current === "ready") engine.preload(screensNear(items, p));
@@ -245,6 +289,7 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
       timeline?.collect();
       const root = rootRef.current;
       if (root) {
+        glowCentres = [...root.querySelectorAll<HTMLElement>(`[${DEVICE_ATTR.glowCentre}="centre"]`)];
         const found = [...root.querySelectorAll<HTMLElement>(`[${DEVICE_ATTR.spot}]`)];
         setSpots((current) =>
           current.length === found.length && current.every((el, i) => el === found[i]) ? current : found,
@@ -281,7 +326,7 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: [DEVICE_ATTR.side, DEVICE_ATTR.screen, "class", "style"],
+        attributeFilter: [DEVICE_ATTR.side, DEVICE_ATTR.screen, DEVICE_ATTR.glowCentre, "class", "style"],
       });
     }
     recollect();
@@ -423,7 +468,11 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
     };
 
     // The runtime (three.js) and the model's URL (a chunk of its own per device) load in parallel.
-    const { model, screenMesh, frame, look } = deviceProfile(device);
+    const { model, screenMesh, frame, look, lookDark } = deviceProfile(device);
+    // A device with its own dark-theme lights follows the theme toggle (the `dark` class on <html>) without a reload.
+    const themeLook = () => (lookDark && isDarkTheme() ? lookDark : look);
+    const themeObserver = lookDark ? new MutationObserver(() => engineRef.current?.setLook(themeLook())) : null;
+    themeObserver?.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     Promise.all([import("./runtime"), model()])
       .then(async ([runtime, modelUrl]) => {
         if (cancelled) return;
@@ -431,7 +480,7 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
           modelUrl,
           screenMesh,
           frame,
-          look,
+          look: themeLook(),
           screens: urls,
           maxPixelRatio: MAX_PIXEL_RATIO,
           signal: abort.signal,
@@ -450,6 +499,7 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
           return;
         }
         engineRef.current = engine;
+        engine.setLook(themeLook()); // the theme may have changed while it loaded
         engine.showScreen(first, 0);
         handOver(engine);
       })
@@ -460,6 +510,7 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
 
     return () => {
       cancelled = true;
+      themeObserver?.disconnect();
       abort.abort();
       window.clearTimeout(timer);
       handoverRef.current = null;
@@ -475,12 +526,15 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
       {/* Glow behind the page content, desktop. On phones each sticky stage paints its own (DeviceChapter): the
           stage's page-colour fill would hide a window-wide glow and leave an edge where it continues below. */}
       <div
+        ref={glowWrapRef}
         aria-hidden="true"
         className={`pointer-events-none fixed inset-0 z-[-1] hidden h-lvh items-center justify-center overflow-hidden lg:flex ${GLOW_HIDDEN_CLASS}`}
       >
+        {/* GLOW_HIDDEN_CLASS here too: on phones the update may show the wrapper (display: flex) over a glow-centre
+            section, which overrides the wrapper's own hidden. */}
         <div
           ref={glowRef}
-          className={`shrink-0 ${profile.desktopGlow ? "" : "size-[var(--glow-size,150vmin)]"} opacity-0 transition-opacity duration-300 motion-reduce:transition-none ${GLOW_COLOR_CLASS}`}
+          className={`shrink-0 ${profile.desktopGlow ? "" : "size-[var(--glow-size,150vmin)]"} opacity-0 transition-opacity duration-300 motion-reduce:transition-none ${GLOW_COLOR_CLASS} ${GLOW_HIDDEN_CLASS}`}
           style={
             {
               ...profile.glowVars(color),

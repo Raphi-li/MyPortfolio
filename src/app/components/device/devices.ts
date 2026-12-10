@@ -1,12 +1,12 @@
 // The device registry: everything that differs between the 3D props a device page can show (the SPRYTE totem, the
-// Migros iPhone). The page side (DeviceChapter: spot sizes, stills, shadow, glow) and the 3D layer (DeviceStage,
+// Migros and the SCRJ Lakers iPhone). The page side (DeviceChapter: spot sizes, stills, shadow, glow) and the 3D layer (DeviceStage,
 // engine.ts: model, frame, lights) both read their device's profile from here; layout.ts keeps what all devices share.
 //
 // The model files stay out of the page's bundle: `model()` is a dynamic import of the file's URL, called by
 // DeviceStage alongside the three.js runtime (both lazy), so a GLB is referenced only from a lazy chunk and fetched
 // only when the 3D layer starts. A device can be replaced on its own by editing its entry.
 import type { DeviceCrossing, DeviceId } from "../../../content/projects";
-import { DESKTOP_SPOT, PHONE_STAGE } from "./layout";
+import { DESKTOP_SPOT, PHONE_STAGE, PUCK_SLIDE } from "./layout";
 
 /**
  * How the device fills its box – the framing of its fallback stills, so that the 3D device at rest covers its still
@@ -40,7 +40,16 @@ export interface DeviceLook {
   world: { color: readonly [number, number, number]; strength: number };
   /** Overall correction of the light intensities (1 = the physical conversion P / (π d²)). */
   gain: number;
+  /**
+   * "puck-slide": light powers (W, by light name) and world strength the look eases to while the device tips back,
+   * reached at `pitchDeg` (smoothstep of pitch / pitchDeg); the world through the environment's intensity, without a
+   * new environment map. Without it nothing depends on the pose.
+   */
+  flat?: { pitchDeg: number; power: Readonly<Record<string, number>>; worldStrength: number };
 }
+
+/** A point of a model in metres, glTF axes (Y up, the screen towards +Z). */
+export type ModelPoint = readonly [number, number, number];
 
 export interface DeviceProfile {
   id: DeviceId;
@@ -50,6 +59,14 @@ export interface DeviceProfile {
   screenMesh: string;
   frame: DeviceFrame;
   look: DeviceLook;
+  /** Lights in the dark theme, if they differ (switches with the theme, no reload). Default: `look` in both themes. */
+  lookDark?: DeviceLook;
+  /**
+   * "puck-slide": the model's points that can be its lowest on screen while it tips back (with `frame`'s camera); the
+   * slide keeps the lowest of them on the ice line, so the device pivots over its bottom edge. Without them it tips
+   * about its origin.
+   */
+  lowPoints?: readonly ModelPoint[];
   /** Desktop spot (sticky box the device stands in): CSS sizes, and its distance from the content edge. */
   desktopSpot: { heightCss: string; widthCss: string; stickyTopCss: string; edgeInsetPx: number };
   /** Spot in the phone stage (px). */
@@ -143,7 +160,7 @@ const signage: DeviceProfile = {
   crossing: "turn-front",
 };
 
-/* ---------- Migros: iPhone 18 Pro Max, Cosmic Orange ---------- */
+/* ---------- iPhone 18 Pro Max: Migros (Cosmic Orange), SCRJ Lakers (Burgundy) – one mesh, one framing ---------- */
 
 /**
  * The stills come from 1100 × 2000 Blender renders (.work/detail-migros/scripts/render_phone.py): 85 mm lens on a
@@ -165,6 +182,14 @@ const PHONE_FRAME: DeviceFrame = {
   /** Lower edge of the contact shadow (D01: dots 20 px under it). */
   dotsAnchor: 1.0196 + 0.0332,
 };
+
+/** The glow's centre colour: the project colour at these alphas (%), light / dark theme. */
+const alphaGlow =
+  (lightPct: number, darkPct: number) =>
+  (color: string): Record<string, string> => ({
+    "--device-glow-light": `color-mix(in srgb, ${color} ${lightPct}%, transparent)`,
+    "--device-glow-dark": `color-mix(in srgb, ${color} ${darkPct}%, transparent)`,
+  });
 
 /** Desktop phone box: 662 px at a 900 px window (about 74 %, ASSUMPTION clamped 480–720 px), top 100 px there. */
 const PHONE_HEIGHT_CSS = `clamp(480px, ${(662 / 900) * 100}vh, 720px)`;
@@ -227,19 +252,69 @@ const iphoneOrange: DeviceProfile = {
     },
   },
   // Handoff §4 "Glow": the project colour at 10 % (light) / 12.8 % (dark) alpha at the centre.
-  glowVars: (color) => ({
-    "--device-glow-light": `color-mix(in srgb, ${color} 10%, transparent)`,
-    "--device-glow-dark": `color-mix(in srgb, ${color} 12.8%, transparent)`,
-  }),
+  glowVars: alphaGlow(10, 12.8),
   // D01–D12: the same falloff, about 840 px across at 1440 × 900 (measured on D03 / D11: gone ~420 px from the centre;
   // the page glow is 1323 px there), centred on the phone (y 431 at 900 px).
   desktopGlow: { sizeCss: "calc(var(--glow-size, 150vmin) * 0.635)", followY: true },
   crossing: "spin-360",
 };
 
+/**
+ * The iPhone mesh's points that can be its lowest on screen with PHONE_FRAME's camera for any yaw −30…30° and pitch
+ * −90…0° (R = Ry(yaw) · Rx(pitch) about its centre): the lowest vertex of every pose on a 1° grid, thinned while the
+ * lowest point stays within 0.1 mm (0.4 px at a 662 px box) on a 0.5° grid. Taken from the GLB's vertices; at the
+ * drawn poses they match the slide renders' lower edges (rest 322.7 px under the centre, flat 66.4 px; the renders
+ * 323 and 66.7). Metres, glTF axes. Both colours share the mesh.
+ */
+const PHONE_LOW_POINTS: readonly ModelPoint[] = [
+  [-0.02906, -0.07892, -0.00187], [-0.02788, -0.07961, -0.00182], [-0.02686, -0.08157, 0.00403],
+  [-0.02685, -0.08157, 0.00095], [-0.02684, -0.08148, -0.00003], [-0.02684, -0.08148, 0.00521],
+  [-0.02681, -0.08126, -0.00077], [-0.02677, -0.08108, -0.00112], [-0.02672, -0.08084, -0.0014],
+  [-0.02666, -0.08053, -0.00161], [-0.02077, -0.08168, 0.00406], [-0.02053, -0.0815, -0.0004],
+  [-0.00348, -0.08168, 0.00071], [0.02528, -0.08134, -0.00077], [0.02529, -0.08142, 0.00568],
+  [0.02531, -0.08164, 0.00403], [0.02662, -0.08053, -0.00161], [0.02669, -0.08084, -0.0014],
+  [0.02681, -0.08148, -0.00003], [0.02682, -0.08154, 0.00046], [0.02824, -0.08091, -0.00112],
+  [0.02836, -0.08137, 0.00467], [0.0292, -0.07934, -0.00182],
+];
+
+/** Light powers (W) of the dark theme, handoff §10. */
+const PHONE_DARK_POWER: Record<string, number> = { key: 100, fill: 34, rim: 95 };
+
+/**
+ * SCRJ Lakers: the same iPhone in its original Burgundy (the third-party model's own colour, ATTRIBUTIONS.md). Frame,
+ * spots, stills, shadow, light look and desktop glow are the orange phone's; its own: the model, stronger lights in the
+ * dark theme, the glow strength and the puck slide.
+ */
+const iphoneBurgundy: DeviceProfile = {
+  ...iphoneOrange,
+  id: "iphone-burgundy",
+  model: () => import("../../../assets/devices/iPhone18ProMax_Burgundy.glb?url").then((m) => m.default),
+  // Handoff §10: on black the burgundy rim reaches only 2.6:1 with the standard lights; ×1.7 (render
+  // `phone_s3_m28_dk`: world 0.75, key 100, fill 34, rim 95 instead of 0.45 / 60 / 18 / 45) gives 3.6:1 on black
+  // and 3.4:1 on the 13 % glow. Same light positions and world colour.
+  lookDark: {
+    ...iphoneOrange.look,
+    lights: iphoneOrange.look.lights.map((light) => ({ ...light, power: PHONE_DARK_POWER[light.name] ?? light.power })),
+    world: { ...iphoneOrange.look.world, strength: 0.75 },
+    // Lying flat in the puck slide the lit bottom edge faces the camera: with the ×1.7 lights it turns light pink.
+    // The standard lights and world there (handoff §10: the flat pose reaches 3.7:1 on the 13 % glow with them); the
+    // rest pose keeps the stronger ones.
+    flat: {
+      pitchDeg: -PUCK_SLIDE.pitchDeg,
+      power: Object.fromEntries(iphoneOrange.look.lights.map((light) => [light.name, light.power])),
+      worldStrength: iphoneOrange.look.world.strength,
+    },
+  },
+  lowPoints: PHONE_LOW_POINTS,
+  // Handoff §5 / §10: 10 % (light) / 13 % (dark).
+  glowVars: alphaGlow(10, 13),
+  crossing: "puck-slide",
+};
+
 export const DEVICES: Partial<Record<DeviceId, DeviceProfile>> = {
   signage,
   "iphone-orange": iphoneOrange,
+  "iphone-burgundy": iphoneBurgundy,
 };
 
 /** The device has a 3D build (any other id: the page keeps the standard layout / stills). */
