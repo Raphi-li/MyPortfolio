@@ -27,7 +27,8 @@ import type { ProjectImages } from "../../types";
 
 // Screens: the team's coded prototype of the personal commentator in the Lakers app (cleared for publication by Raphi
 // on 2026-12-10), 1206 x 2622, status bar 19:30. Stills: Blender renders of the burgundy iPhone with each screen
-// (648 x 1324 desktop, 486 x 990 phone). Process stages: hand-drawn wireframe v2, low-fi screen in Figma, coded prototype.
+// (648 x 1324 desktop, 486 x 990 phone). Process stages: hand-drawn wireframe v2 (FigJam,
+// cut to the screen inside the phone template: no bezel, status bar or home bar), low-fi screen in Figma, coded prototype.
 // Alt texts and stage labels: content-autor (German written for Raphi's review).
 
 export const images: ProjectImages = {
@@ -95,13 +96,13 @@ export const images: ProjectImages = {
       {
         src: processWireframe,
         alt: {
-          de: "Handgezeichnetes Wireframe der Seite «Persönlicher Kommentator» in einem Handy-Umriss: die Stimmen Live, Technisch und Enthusiastisch und ein Schalter für Audiodeskription.",
-          en: "Hand-drawn wireframe of the ‘Personal commentator’ screen in a phone outline, labelled in German: the voices Live, Technical and Enthusiastic and a switch for audio description.",
+          de: "Handgezeichnetes Wireframe der Seite «Persönlicher Kommentator»: die Stimmen Live, Technisch und Enthusiastisch und ein Schalter für Audiodeskription.",
+          en: "Hand-drawn wireframe of the ‘Personal commentator’ screen, labelled in German: the voices Live, Technical and Enthusiastic and a switch for audio description.",
         },
         title: { de: "01 · Wireframe", en: "01 · Wireframe" },
         detail: { de: "Handgezeichnet, Version 2", en: "Hand-drawn, version 2" },
-        width: 422,
-        height: 880,
+        width: 605,
+        height: 1320,
       },
       {
         src: processLowfi,

@@ -302,8 +302,7 @@ function ProcessStages({ stages, caption }: { stages: StageFigure[]; caption?: s
               height={stage.height}
               // Phones / tablets: one box for all three (the phone screens' 0.46 : 1), so their labels line up.
               // D05: the screenshots' corners rounded (20 px at 440 px high, scaling with the picture) with a faint
-              // edge against the panel; the drop shadow follows the picture's alpha, so the hand-drawn wireframe
-              // (its own bezel, transparent corners) gets no box around it.
+              // edge against the panel (the drop shadow follows the picture's alpha).
               className="block aspect-[0.46] w-full object-contain rounded-[9.75%/4.5%] [filter:drop-shadow(0_0_1px_rgba(0,0,0,0.14))] lg:aspect-auto lg:h-[440px] lg:w-auto"
             />
             {/* Phones: three columns 72 px wide at 320 px – long words break with a hyphen ("Handge-/zeichnet"). */}
