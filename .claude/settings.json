@@ -1,6 +1,5 @@
 {
-  "model": "fable",
-  "fallbackModel": ["opus"],
+  "model": "opus",
   "enabledPlugins": {
     "figma@claude-plugins-official": true
   },

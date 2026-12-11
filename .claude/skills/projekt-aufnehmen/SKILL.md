@@ -33,7 +33,7 @@ Out of scope: changes to other projects, design changes beyond what this project
 SPEC
 ```
 
-No `--model` flag (the project settings pick Fable or Opus). End your turn after starting.
+No `--model` flag (the project settings pick the model). End your turn after starting.
 
 ## 3. While it runs
 
