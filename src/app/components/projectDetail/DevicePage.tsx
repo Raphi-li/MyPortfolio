@@ -109,6 +109,8 @@ function ScrollStoryPage({ project }: { project: Project }) {
     pickup: false,
     commentator: false,
     tuning: false,
+    after: false,
+    handout: false,
   };
   // The device chapters on this page, in page order; sides alternate starting right (all right under reduced motion).
   const deviceSteps = CHAPTER_ORDER.flatMap((chapter) => {

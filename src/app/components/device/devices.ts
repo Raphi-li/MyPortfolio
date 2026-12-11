@@ -1,5 +1,5 @@
 // The device registry: everything that differs between the 3D props a device page can show (the SPRYTE totem, the
-// Migros and the SCRJ Lakers iPhone). The page side (DeviceChapter: spot sizes, stills, shadow, glow) and the 3D layer (DeviceStage,
+// Migros and the SCRJ Lakers iPhone, the MacBook of Beratungsassistenz – SGKB). The page side (DeviceChapter: spot sizes, stills, shadow, glow) and the 3D layer (DeviceStage,
 // engine.ts: model, frame, lights) both read their device's profile from here; layout.ts keeps what all devices share.
 //
 // The model files stay out of the page's bundle: `model()` is a dynamic import of the file's URL, called by
@@ -57,6 +57,13 @@ export interface DeviceProfile {
   model: () => Promise<string>;
   /** Name of the mesh whose material shows the screen pictures (UVs 0..1, glTF orientation). */
   screenMesh: string;
+  /**
+   * Aspect (width / height) of that display where its bounding box does not give it (a laptop screen is tilted in the
+   * model). Default: measured from the bounding box (upright screens).
+   */
+  screenAspect?: number;
+  /** A laptop: the node its lid turns about (an empty at the hinge, glTF extras `close_deg`), for "lid-close". */
+  lidNode?: string;
   frame: DeviceFrame;
   look: DeviceLook;
   /** Lights in the dark theme, if they differ (switches with the theme, no reload). Default: `look` in both themes. */
@@ -68,9 +75,28 @@ export interface DeviceProfile {
    */
   lowPoints?: readonly ModelPoint[];
   /** Desktop spot (sticky box the device stands in): CSS sizes, and its distance from the content edge. */
-  desktopSpot: { heightCss: string; widthCss: string; stickyTopCss: string; edgeInsetPx: number };
+  desktopSpot: {
+    heightCss: string;
+    widthCss: string;
+    stickyTopCss: string;
+    edgeInsetPx: number;
+    /**
+     * A wide device (the laptop): the box stands `insetPx` from the WINDOW edge, outside the content column, instead
+     * of `edgeInsetPx` inside it. The text column narrows from 520 px down to `textMinPx` to keep `gapPx` to the box;
+     * below that the box runs past the window edge by up to `bleed` of its width (clipped), then the gap gives.
+     */
+    windowEdge?: { insetPx: number; gapPx: number; textMinPx: number; bleed: number };
+  };
   /** Spot in the phone stage (px). */
   phoneSpot: { widthPx: number; heightPx: number; sideInsetPx: number };
+  /**
+   * How the phone stage is laid out: "beside" (default) – the spot on its side, the head column (eyebrow, heading,
+   * dots) beside it; "above" – a wide device: the spot centred at the top of the stage (`phoneSpotTopPx` down) and
+   * the head under it, the dots on the right of its first row (.work/sgkb/handoff.md §5, M1–M3).
+   */
+  phoneLayout?: "beside" | "above";
+  /** "above": the spot's distance from the stage top (px). */
+  phoneSpotTopPx?: number;
   /** Intrinsic size of the fallback stills (the <img> width / height attributes). */
   stills: { desktop: { width: number; height: number }; phone: { width: number; height: number } };
   /** Turn at rest (degrees, the sign comes from the side, layout.ts angleFor). */
@@ -93,6 +119,11 @@ export interface DeviceProfile {
    * vertically too (default: the window's middle; x always follows the device).
    */
   desktopGlow?: { sizeCss: string; followY: boolean };
+  /**
+   * The glow's opacity over a text-only section that keeps it in the middle of the window (`data-device-glow="centre"`,
+   * the reflection ending), as a share of its strength beside the device. Default 1.
+   */
+  centreGlowOpacity?: number;
   /** How it changes sides when the project does not say (meta.crossing). */
   crossing: DeviceCrossing;
 }
@@ -311,10 +342,98 @@ const iphoneBurgundy: DeviceProfile = {
   crossing: "puck-slide",
 };
 
+/* ---------- MacBook Pro 16: Beratungsassistenz – SGKB ---------- */
+
+/**
+ * The stills come from 1600 × 1280 Blender renders ($SRC = /Users/raphi/orca/projects/MyPortfolio/.work/detail-sgkb,
+ * scripts/render_macbook.py, crop in scripts/prep_assets.py): 85 mm lens on a 36 mm WIDE sensor (sensor_fit
+ * horizontal), aimed from 14° above at the point AIM_Z above the base's underside centre (the model's origin), the full
+ * render WIDTH being FRAME_W = 0.50 m there – so 0.40 m high; cropped to one box for every pose, 1368 × 1042 at
+ * (116, 88) (renders/meta.json). The laptop (base 355 × 247 mm) fills it to its outer edge at ±18°.
+ */
+const MACBOOK_FRAME_W = 0.5;
+const MACBOOK_FRAME: DeviceFrame = {
+  boxAspect: 1368 / 1042,
+  boxHeightM: (1042 / 1280) * MACBOOK_FRAME_W * (1280 / 1600),
+  /** The render centre (800, 640) in the crop. */
+  aimX: (800 - 116) / 1368,
+  aimY: (640 - 88) / 1042,
+  /**
+   * AIM_Z of the renders. Not written down with them; fitted on their silhouettes (alpha > 8) with this camera in
+   * three.js: 0.100 m gives an overlap (IoU) of 0.996–0.998 at −18° / +18° open, the lid at 55° / 93° and shut;
+   * 0.095 and 0.105 give 0.87–0.96.
+   */
+  aimHeightM: 0.1,
+  elevationDeg: 14,
+  /** Half the 0.50 m frame width over tan(atan(18 / 85)). */
+  distanceM: MACBOOK_FRAME_W / 2 / (18 / 85),
+  /** The open lid's top is 0.24 m above the base; the base's corners 0.22 m from its centre. */
+  clipM: 0.4,
+  /** The box's lower edge (handoff §5: dots 20 px under the box, y 712 at 1440 × 900). */
+  dotsAnchor: 1,
+};
+
+/** Desktop laptop box (handoff §5): 640 × 488 at 1440 px (44.5 % of the window width, clamped 520–760 px). */
+const MACBOOK_WIDTH_CSS = "clamp(520px, 44.5vw, 760px)";
+const MACBOOK_HEIGHT_CSS = `calc(${MACBOOK_WIDTH_CSS} / ${(1368 / 1042).toFixed(5)})`;
+
+const macbook: DeviceProfile = {
+  id: "macbook",
+  model: () => import("../../../assets/devices/MacBookPro16.glb?url").then((m) => m.default),
+  screenMesh: "Screen",
+  // contracts §1: the display is 343.9 × 222.5 mm incl. the black strip beside the notch; the screen pictures
+  // (2880 × 1864 / 1440 × 932) have the same aspect, so the cover fit cuts nothing.
+  screenAspect: 343.9 / 222.5,
+  lidNode: "Lid",
+  frame: MACBOOK_FRAME,
+  // After render_macbook.py (MB_LIGHT "0.32,5,2.5,7", handoff §13): area lights aimed at (0, 0, AIM_Z); Blender
+  // (x, y, z) → three (x, z, −y). Same look in the dark theme (handoff §7).
+  look: {
+    lights: [
+      { name: "key", position: [-0.9, 1.1, 1.0], power: 5 }, // upper left, in front
+      { name: "fill", position: [1.0, 0.3, 0.8], power: 2.5 }, // right, low
+      { name: "rim", position: [0.5, 0.9, -1.0], power: 7 }, // behind, top
+    ],
+    world: { color: [0.8, 0.8, 0.82], strength: 0.32 },
+    gain: 0.85,
+  },
+  desktopSpot: {
+    heightCss: MACBOOK_HEIGHT_CSS,
+    widthCss: MACBOOK_WIDTH_CSS,
+    // Centred between the logo row and the menu pill: top 204 at 900 px (2 px above the window's middle).
+    stickyTopCss: `calc((100vh - 4px - ${MACBOOK_HEIGHT_CSS}) / 2)`,
+    edgeInsetPx: 24,
+    // Box x 776 (right) / 24 (left) at 1440: 24 px from the window edge, 64 px to the 520 px text column; text column
+    // at least 440 px; from 1024 to ~1100 px the box runs past the window edge by up to 8 % of its width.
+    windowEdge: { insetPx: 24, gapPx: 64, textMinPx: 440, bleed: 0.08 },
+  },
+  // Phone (M1–M3): 300 × 229, centred, 8 px under the stage top; the head under it.
+  phoneSpot: { widthPx: 300, heightPx: 229, sideInsetPx: 45 },
+  phoneLayout: "above",
+  phoneSpotTopPx: 8,
+  // media (sgkb/images/index.ts): desktop renders 1368 × 1042 (the crop box), phone front views 600 × 458.
+  stills: { desktop: { width: 1368, height: 1042 }, phone: { width: 600, height: 458 } },
+  // Handoff §4: turned 18° towards the page centre on the desktop, facing front on phones.
+  restAngles: { desktop: 18, phone: 0 },
+  // The renders have no shadow (transparent film) and the frames show none beyond the glow: a faint ellipse under
+  // the base's footprint (its centre, the model's origin, at 0.86 of the box height with this camera; the footprint
+  // about 0.85 × 0.18 of the box at ±18°), a little larger than it so that only a soft edge shows under the front.
+  // ASSUMPTION – the strength is the designer's call.
+  shadow: { width: 0.9, height: 0.2, centerY: 0.86, strengthClass: "[--device-shadow:0.12] dark:[--device-shadow:0.35]" },
+  // Handoff §10: 10 % (light) / 20 % (dark).
+  glowVars: alphaGlow(10, 20),
+  desktopGlow: { sizeCss: "calc(var(--glow-size, 150vmin) * 0.695)", followY: true },
+  // Handoff §10: 6 % behind the text-only ending (text/secondary on it 4.70:1; at 10 % it would be 4.45:1) – 0.6 of
+  // the 10 % light glow, 12 % in the dark theme.
+  centreGlowOpacity: 0.6,
+  crossing: "lid-close",
+};
+
 export const DEVICES: Partial<Record<DeviceId, DeviceProfile>> = {
   signage,
   "iphone-orange": iphoneOrange,
   "iphone-burgundy": iphoneBurgundy,
+  macbook,
 };
 
 /** The device has a 3D build (any other id: the page keeps the standard layout / stills). */

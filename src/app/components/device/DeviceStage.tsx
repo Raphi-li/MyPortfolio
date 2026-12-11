@@ -211,7 +211,9 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
         dots.style.transform = `translate3d(${p.x}px, ${y}px, 0) translateX(-50%)`;
         // While changing sides the dots fade out towards the half-way point (they would cross the next heading).
         const travel =
-          p.phase === "travel" && (p.scale < 1 || p.pitchDeg !== 0) ? Math.abs(1 - 2 * easeInOut(p.progress)) : 1;
+          p.phase === "travel" && (p.scale < 1 || p.pitchDeg !== 0 || p.lidDeg > 0)
+            ? Math.abs(1 - 2 * easeInOut(p.progress))
+            : 1;
         dots.style.opacity = visible ? String(p.opacity * travel) : "0";
       }
       const glow = glowRef.current;
@@ -230,7 +232,7 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
         if (wrap && wrap.style.display !== wrapDisplay) wrap.style.display = wrapDisplay;
         if (centre) {
           glow.style.transform = "translate3d(0px, 0px, 0)";
-          glow.style.opacity = "1";
+          glow.style.opacity = String(prof.centreGlowOpacity ?? 1);
         } else if (!isDesk && glowCentres.length > 0) {
           glow.style.opacity = "0";
         } else {
@@ -258,13 +260,15 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
             scale: s,
             angleDeg: p.angleDeg,
             pitchDeg: p.pitchDeg,
+            lidDeg: p.lidDeg,
           });
           // Out of view the display changes at once (it comes back with the new screen already on). "spin-360": always
           // a hard cut – while travelling it comes at p = 0.5, with the back to the viewer; under reduced motion a
           // plain swap (handoff §4, §9). "puck-slide": the cross-fade follows the scroll (screenBlend); otherwise
-          // a plain swap too.
+          // a plain swap too. "lid-close": a hard cut at p = 0.5 while the lid is shut; a plain swap under reduced
+          // motion (SGKB handoff §4, §9).
           const fadeMs =
-            !wasVisible || move === "spin-360" || move === "puck-slide"
+            !wasVisible || move === "spin-360" || move === "puck-slide" || move === "lid-close"
               ? 0
               : reduced
                 ? SCREEN_FADE_REDUCED_MS
@@ -468,7 +472,7 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
     };
 
     // The runtime (three.js) and the model's URL (a chunk of its own per device) load in parallel.
-    const { model, screenMesh, frame, look, lookDark } = deviceProfile(device);
+    const { model, screenMesh, screenAspect, lidNode, frame, look, lookDark } = deviceProfile(device);
     // A device with its own dark-theme lights follows the theme toggle (the `dark` class on <html>) without a reload.
     const themeLook = () => (lookDark && isDarkTheme() ? lookDark : look);
     const themeObserver = lookDark ? new MutationObserver(() => engineRef.current?.setLook(themeLook())) : null;
@@ -479,6 +483,8 @@ export function DeviceStage({ device, crossing: crossingProp, screens, color, ro
         const engine = await runtime.createDeviceEngine(target, {
           modelUrl,
           screenMesh,
+          screenAspect,
+          lidNode,
           frame,
           look: themeLook(),
           screens: urls,

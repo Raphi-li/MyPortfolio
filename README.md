@@ -65,6 +65,8 @@ The shape is defined in `src/content/projects/types.ts`. Optional sections left 
 
 Awards appear automatically in the Awards section and in the Experience timeline of the home page.
 
+**Archive a project:** remove its import and its entry from the `projects` array and keep the folder. It then leaves the Projects grid, the "Next project" chain and the awards; its address shows "Project not found." (Helvetic Fishing Co. is archived this way, `src/content/projects/fishing/`.)
+
 **Images:** use WebP where possible and keep photos under about 2000 px wide (`cwebp -q 82 -resize 2000 0 in.png -o out.webp`).
 
 ## Deployment

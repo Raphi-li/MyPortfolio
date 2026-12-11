@@ -21,8 +21,8 @@ function bubbleFor(project: Project): Bubble {
   return {
     key: project.meta.id,
     src,
-    // logos and cut-outs keep their transparent edges, photos fill the circle
-    contain: src === images.logo || !images.hero.includes(src),
+    // logos and cut-outs keep their transparent edges, photos and full-bleed app icons (logoFill) fill the circle
+    contain: !(src === images.logo && images.logoFill) && (src === images.logo || !images.hero.includes(src)),
     project,
   };
 }

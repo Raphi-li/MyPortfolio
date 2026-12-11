@@ -108,6 +108,14 @@ export const PUCK_SLIDE = {
   shadow: { width: 300 / 190, height: 26 / 22 },
 } as const;
 
+/**
+ * The "lid-close" change of sides (Beratungsassistenz – SGKB, .work/sgkb/handoff.md §4): the laptop closes its lid
+ * while it changes sides and opens it again on the other side. Lid angle (degrees of closing, 0 = open as modelled)
+ * = `closeDeg` · smoothstep(0, `shutAt`, p) for p ≤ 0.5, mirrored above – shut from `shutAt` to 1 − `shutAt`; the
+ * display changes at p = 0.5 with a hard cut, while the lid is shut. The model's own `close_deg` caps the angle.
+ */
+export const LID_CLOSE = { closeDeg: 110, shutAt: 0.42 } as const;
+
 /** Display change: cross-fade on scroll (ms), and under reduced motion (ms). */
 export const SCREEN_FADE_MS = 300;
 export const SCREEN_FADE_REDUCED_MS = 200;

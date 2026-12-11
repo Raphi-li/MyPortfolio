@@ -23,7 +23,12 @@ export type DeviceId = "signage" | "iphone-orange" | "imac" | "macbook" | "iphon
  * - "puck-slide": the device tips back over its bottom edge until it lies almost flat (screen up), slides across and
  *   gets up on the other side; the screen changes while it lies flat (SCRJ Lakers).
  */
-export type DeviceCrossing = "turn-front" | "spin-360" | "puck-slide";
+/**
+ * - "lid-close": a laptop closes its lid while it changes sides (yaw turning through 0° while shut) and opens it on
+ *   the other side; the screen changes with a hard cut while the lid is shut (Beratungsassistenz – SGKB,
+ *   .work/sgkb/handoff.md §4).
+ */
+export type DeviceCrossing = "turn-front" | "spin-360" | "puck-slide" | "lid-close";
 
 /** The side of the page the device stands on in a chapter; the text column is on the other side. */
 export type DeviceSide = "left" | "right";
@@ -53,8 +58,9 @@ export interface DeviceScreen {
 /**
  * The chapters of a device page. SPRYTE: intro · charter · goal · result · reflection. Chapter-block pages (Migros,
  * `content.chapters`): intro · charter · reserve · pickup · result (Migros) or intro · charter · commentator · tuning
- * · result (SCRJ Lakers) – the page file fixes the order and the sections between them; `commentator` takes the place
- * of `reserve`, `tuning` the place of `pickup`.
+ * · result (SCRJ Lakers) or intro · charter · after · handout · result (Beratungsassistenz – SGKB) – the page file fixes
+ * the order and the sections between them; `commentator` / `after` take the place of `reserve`, `tuning` / `handout`
+ * the place of `pickup`.
  */
 export type StoryChapter =
   | "intro"
@@ -65,7 +71,9 @@ export type StoryChapter =
   | "reserve"
   | "pickup"
   | "commentator"
-  | "tuning";
+  | "tuning"
+  | "after"
+  | "handout";
 
 /** Text of one device chapter on a chapter-block page: eyebrow, optional heading (h2), body paragraphs. */
 export interface ChapterText {
@@ -80,7 +88,11 @@ export interface ChapterText {
 export type SectionHeadings = Partial<Record<"process" | "concept" | "film" | "awards", Localized>>;
 
 /** Project copy that replaces the page's own eyebrow word of a section, e.g. "Concept" instead of "Store concept". */
-export type SectionEyebrows = Partial<Record<"process" | "concept" | "film" | "awards", Localized>>;
+/**
+ * Section words of a chapter-block page that a project may set itself (default: translations.ts). `test`: the title of
+ * the process row's test tile (step 05; default "Test").
+ */
+export type SectionEyebrows = Partial<Record<"process" | "concept" | "film" | "awards" | "test", Localized>>;
 
 /** A subtitle track of a video (WebVTT). */
 export interface VideoTrack {
@@ -175,6 +187,18 @@ export interface ProjectContent {
   concept?: Localized<TitledText[]>;
   /** A film, shown in its own section (id="film") – on chapter-block pages inside the dark highlight card. */
   video?: ProjectVideo;
+  /**
+   * Credits shown on the page itself, small, at the end of the page's ending (e.g. a third-party 3D model under
+   * CC BY 4.0, which requires a visible credit). Each line its own paragraph; `href` links the work.
+   */
+  credits?: Credit[];
+}
+
+/** One credit line on a project page. */
+export interface Credit {
+  text: Localized;
+  /** Link to the credited work (opens in a new tab). */
+  href?: string;
 }
 
 export interface ProjectLinks {
@@ -198,6 +222,11 @@ export interface ProjectImages {
   card: string;
   /** Logo on the detail page */
   logo?: string;
+  /**
+   * The logo is a full-bleed app icon (its colour reaches the edges): it fills the circle in the home Projects grid
+   * instead of standing on white with a margin, as a cut-out does.
+   */
+  logoFill?: boolean;
   /** Hero images: one = full width, several = grid */
   hero: string[];
   /** Figures shown below the process text */
@@ -215,6 +244,43 @@ export interface ProjectImages {
   reflectionFigure?: Figure;
   /** Chapter-block pages: stages of the design shown side by side in one panel under the process tiles. */
   processStages?: { stages: StageFigure[]; caption?: Localized };
+  /**
+   * Chapter-block pages: a detail crop of the screen at the end of a device chapter's text – the UI area the text
+   * talks about, readable where the device's display is too small to read (SGKB: charter, after, handout, result).
+   */
+  crops?: Partial<Record<StoryChapter, DetailCrop>>;
+  /**
+   * Chapter-block pages: before/after pairs in one tinted panel under the process tiles (two per row, before left),
+   * with one caption under all of them.
+   */
+  comparison?: { figures: ComparisonFigure[]; caption: Localized };
+  /** A decorative mascot still (transparent WebP trimmed to the figure, shown with alt=""), placed by the page (SGKB). */
+  mascot?: { src: string; width: number; height: number };
+}
+
+/** A detail crop of a screen (shown under a chapter's text; desktop box 480 × 210, phone 342 × 150). */
+export interface DetailCrop {
+  src: string;
+  /** What the crop shows, incl. the UI words it shows. */
+  alt: Localized;
+  /** Intrinsic size of the picture (px). */
+  width: number;
+  height: number;
+}
+
+/** One picture of a before/after comparison. */
+export interface ComparisonFigure {
+  src: string;
+  alt: Localized;
+  /** The pill: "Before" or "After" (the words come from the page's translations). */
+  label: "before" | "after";
+  /** The screen's name as the UI shows it, in German in both languages (rendered in quotes, lang="de"). */
+  term: string;
+  /** One or two sentences under the picture. */
+  caption: Localized;
+  /** Intrinsic size of the picture (px). */
+  width: number;
+  height: number;
 }
 
 /** One stage of a process figure: a picture with a two-line label (e.g. "01 · Wireframe" / "Hand-drawn, version 2"). */

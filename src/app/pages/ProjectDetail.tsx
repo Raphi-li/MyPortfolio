@@ -161,10 +161,13 @@ export function ProjectDetail() {
   const project = id ? getProject(id) : undefined;
   const t = translations[lang];
 
+  // An unknown or archived project (e.g. #/projects/fishing, archived 2026-12-10): the message clear of the logo row,
+  // as the page's heading, with the way back to the projects.
   if (!project) {
     return (
-      <div className="w-full h-full flex items-center justify-center">
-        <p className={muted}>{t.projectDetail.projectNotFound}</p>
+      <div className="w-full min-h-[60vh] flex flex-col items-center justify-center gap-4 px-6 pt-32 pb-24 text-center">
+        <h1 className={`text-2xl md:text-3xl font-semibold tracking-tight ${strong}`}>{t.projectDetail.projectNotFound}</h1>
+        <BackLink />
       </div>
     );
   }
