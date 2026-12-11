@@ -110,6 +110,12 @@ export interface DeviceChapterProps {
   phoneDots?: "end" | "head";
   /** Desktop: the text column's vertical padding (default: intro `pt-[10.5rem] pb-[9.5rem]`, others `py-[120px]`). */
   desktopPadding?: string;
+  /**
+   * Desktop: how far the text block may reach past its 520 px column towards the device (px) – a long h1 sized to the
+   * room before the device box (FitTitle). The fading block's box is widened by this much on that side (its mask
+   * would cut off what overflows it); its text keeps the 520 px measure. Left out: the block is the column.
+   */
+  headOverflowPx?: number;
 }
 
 export function DeviceChapter(props: DeviceChapterProps) {
@@ -137,7 +143,20 @@ export function DeviceChapter(props: DeviceChapterProps) {
           <div
             {...(props.edgeFade ? { [EDGE_FADE_ATTR]: "" } : {})}
             className={`my-auto ${props.before ? "pt-8" : ""} ${props.edgeFade ? edgeFadeClass : ""}`}
-            style={props.edgeFade ? (intro ? edgeFadeTopOnlyStyle : edgeFadeStyle) : undefined}
+            style={
+              props.headOverflowPx
+                ? {
+                    ...(props.edgeFade ? (intro ? edgeFadeTopOnlyStyle : edgeFadeStyle) : {}),
+                    // The text column is on the side away from the device: widen towards the device.
+                    [right ? "marginRight" : "marginLeft"]: -props.headOverflowPx,
+                    [right ? "paddingRight" : "paddingLeft"]: props.headOverflowPx,
+                  }
+                : props.edgeFade
+                  ? intro
+                    ? edgeFadeTopOnlyStyle
+                    : edgeFadeStyle
+                  : undefined
+            }
           >
             {props.head}
             {props.body}

@@ -57,10 +57,17 @@ export function BackLink() {
   );
 }
 
-/** `size="large"`: 32 px on phones, 56 px from `lg` (the Migros chapter-block page, Figma 223:9776 / 232:11770); default 30 / 48 px (SPRYTE). */
-export function SectionTitle({ children, size = "default" }: { children: string; size?: "default" | "large" }) {
+/**
+ * `size="large"`: 32 px on phones, 56 px from `lg` (the Migros chapter-block page, Figma 223:9776 / 232:11770); default 30 / 48 px (SPRYTE).
+ * `id`: for a section named by its heading (`aria-labelledby`).
+ */
+export function SectionTitle({ children, size = "default", id }: { children: string; size?: "default" | "large"; id?: string }) {
   const sizes = size === "large" ? "text-[2rem] leading-[1.1] md:text-5xl lg:text-[3.5rem]" : "text-3xl md:text-5xl";
-  return <h2 className={`${sizes} font-semibold tracking-tight ${strong} mb-8 md:mb-12`}>{children}</h2>;
+  return (
+    <h2 id={id} className={`${sizes} font-semibold tracking-tight ${strong} mb-8 md:mb-12`}>
+      {children}
+    </h2>
+  );
 }
 
 /** Untitled entries become intro paragraphs, titled ones become numbered tiles. */
@@ -139,10 +146,23 @@ export function Caption({ text }: { text?: Localized }) {
 
 /* ---------- device pages (DevicePage, DeviceStoryPage) ---------- */
 
-/** Eyebrow in text/secondary with a dot in the project colour. `as="h2"`: the eyebrow is the section's heading. */
-export function Eyebrow({ children, as: Tag = "p", className = "" }: { children: string; as?: "p" | "h2"; className?: string }) {
+/**
+ * Eyebrow in text/secondary with a dot in the project colour. `as="h2"`: the eyebrow is the section's heading (`id`:
+ * for a section named by it).
+ */
+export function Eyebrow({
+  children,
+  as: Tag = "p",
+  className = "",
+  id,
+}: {
+  children: string;
+  as?: "p" | "h2";
+  className?: string;
+  id?: string;
+}) {
   return (
-    <Tag className={`flex items-center gap-2 text-sm font-semibold tracking-tight ${muted} ${className}`}>
+    <Tag id={id} className={`flex items-center gap-2 text-sm font-semibold tracking-tight ${muted} ${className}`}>
       <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden="true" />
       {children}
     </Tag>
@@ -184,6 +204,8 @@ export function GapSection({
   id,
   tabIndex,
   padding = "py-12 lg:py-16",
+  labelledBy,
+  dataAttributes,
 }: {
   children: ReactNode;
   className?: string;
@@ -192,12 +214,18 @@ export function GapSection({
   /** Anchor of the section; with `tabIndex={-1}` also a target for the focus after a jump to it. */
   id?: string;
   tabIndex?: number;
+  /** The id of the section's heading: its name (`aria-labelledby`), e.g. for a focus target. */
+  labelledBy?: string;
+  /** Further markers for the 3D layer, e.g. `data-device-glow="centre"` on the text-only ending. */
+  dataAttributes?: Record<`data-${string}`, string>;
 }) {
   return (
     <motion.section
+      {...dataAttributes}
       {...{ [DEVICE_ATTR.gap]: "" }}
       id={id}
       tabIndex={tabIndex}
+      aria-labelledby={labelledBy}
       initial={{ opacity: 0, y: 40 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-80px" }}

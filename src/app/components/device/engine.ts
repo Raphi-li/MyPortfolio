@@ -6,6 +6,10 @@
 // Renders on demand: one frame per placement change, a short run of frames while the display cross-fades, nothing in
 // between – no idle loop. One WebGL context; the 3D character is not on project pages.
 //
+// The turn is R = Ry(yaw) · Rx(pitch) about the model's origin (Euler order YXZ): the yaw about the vertical axis,
+// the pitch ("puck-slide": tipping back) about the yawed device's own horizontal axis. Pitch 0 gives exactly the
+// yaw-only matrix of before.
+//
 // Renderer setup on purpose duplicated from character/engine.ts (WebGLRenderer with alpha, sRGB output, pixel-ratio
 // cap `min(devicePixelRatio, maxPixelRatio)`, webglcontextlost → callback). It is about ten lines, and a shared module
 // would have to be threaded through the character's engine, whose behaviour must not change. Differences, on purpose:
@@ -31,7 +35,7 @@ import {
   Vector4,
   WebGLRenderer,
 } from "three";
-import type { Material, Texture } from "three";
+import type { Material, Texture, WebGLRenderTarget } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -73,6 +77,8 @@ export interface DeviceView {
   height: number;
   scale: number;
   angleDeg: number;
+  /** Tip after the turn, degrees (negative: top away from the viewer); default 0. */
+  pitchDeg?: number;
 }
 
 export interface DeviceEngine {
@@ -80,6 +86,13 @@ export interface DeviceEngine {
   setView(view: DeviceView): void;
   /** Show a screen. `fadeMs` 0 = at once (also when the totem is not drawn at the moment). */
   showScreen(index: number, fadeMs: number): void;
+  /**
+   * Show screen `from` cross-faded into `to` by `amount` (0…1), set by the caller (the scroll), not by time. Until both
+   * pictures are loaded the nearer one is shown alone. The next showScreen() ends it.
+   */
+  blendScreens(from: number, to: number, amount: number): void;
+  /** Switch the lights and the world (the page theme changed). */
+  setLook(look: DeviceLook): void;
   /** Load (and upload) these screens ahead of time. */
   preload(indices: number[]): void;
   /** Resolves when the screen's picture is loaded and the totem can be drawn without a shader-compile stall. */
@@ -202,9 +215,10 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
     LOOK.world.color[1] * LOOK.world.strength,
     LOOK.world.color[2] * LOOK.world.strength,
   );
-  const envTarget = pmrem.fromScene(worldScene);
+  let envTarget: WebGLRenderTarget = pmrem.fromScene(worldScene);
   pmrem.dispose();
   scene.environment = envTarget.texture;
+  let look = LOOK;
 
   // Lights fixed to the camera (the camera never turns, only the totem does).
   const lights = LOOK.lights.map(({ name, position, power }) => {
@@ -217,6 +231,53 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
     scene.add(light, light.target);
     return light;
   });
+
+  pivot.rotation.order = "YXZ"; // yaw, then the pitch about the turned device's own axis
+
+  /** Another look: the lights' intensities (and places) and a new world for the reflections. */
+  function applyLook(next: DeviceLook) {
+    if (next === look || disposed) return;
+    look = next;
+    worldScene.background = new Color().setRGB(
+      next.world.color[0] * next.world.strength,
+      next.world.color[1] * next.world.strength,
+      next.world.color[2] * next.world.strength,
+    );
+    const generator = new PMREMGenerator(renderer);
+    const previous = envTarget;
+    envTarget = generator.fromScene(worldScene);
+    generator.dispose();
+    scene.environment = envTarget.texture;
+    previous.dispose();
+    for (const { name, position, power } of next.lights) {
+      const light = lights.find((l) => l.name === name);
+      if (!light) continue;
+      light.position.set(position[0], position[1], position[2]);
+      light.intensity = (next.gain * power) / (Math.PI * light.position.distanceToSquared(AIM));
+    }
+    flatShown = 0;
+    scene.environmentIntensity = 1;
+    requestRender();
+  }
+
+  /** How far the lights stand towards the look's `flat` powers (0: its own powers). */
+  let flatShown = 0;
+  /** A look with `flat` powers: the lights follow the pitch (the puck slide's lying back). Others: untouched. */
+  function applyFlat() {
+    const flat = look.flat;
+    if (!flat) return;
+    const k = Math.min(1, Math.max(0, view.pitchDeg / flat.pitchDeg));
+    const t = k * k * (3 - 2 * k);
+    if (Math.abs(t - flatShown) < 1e-4) return;
+    flatShown = t;
+    for (const { name, power } of look.lights) {
+      const light = lights.find((l) => l.name === name);
+      if (!light) continue;
+      const p = power + ((flat.power[name] ?? power) - power) * t;
+      light.intensity = (look.gain * p) / (Math.PI * light.position.distanceToSquared(AIM));
+    }
+    scene.environmentIntensity = 1 + (flat.worldStrength / look.world.strength - 1) * t;
+  }
 
   const camera = new PerspectiveCamera(20, 1, FRAME.distanceM - FRAME.clipM, FRAME.distanceM + FRAME.clipM);
   const elevation = (FRAME.elevationDeg * Math.PI) / 180;
@@ -278,10 +339,12 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
   let cssWidth = 0;
   let cssHeight = 0;
   let pixelRatio = 1;
-  const view: DeviceView = { x: 0, top: 0, width: 0, height: 0, scale: 1, angleDeg: 0 };
+  const view: Required<DeviceView> = { x: 0, top: 0, width: 0, height: 0, scale: 1, angleDeg: 0, pitchDeg: 0 };
   let shown = -1; // the screen in mapA
   let wanted = -1;
   let fade: { start: number; duration: number } | null = null;
+  /** A cross-fade set by blendScreens (mapA → mapB by mixAmount); null: none. */
+  let blend: { from: number; to: number; amount: number } | null = null;
   let frame = 0;
 
   const uniforms = display.uniforms as {
@@ -296,6 +359,20 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
     const texture = loaded.get(index);
     if (!texture || disposed) return;
     if (fade) finishFade(); // one cross-fade at a time: the running one jumps to its end
+    if (blend) {
+      // From a scroll-driven blend: start from whichever picture it was closer to.
+      if (uniforms.mixAmount.value >= 0.5) {
+        uniforms.mapA.value = uniforms.mapB.value;
+        uniforms.uvA.value.copy(uniforms.uvB.value);
+        shown = blend.to;
+      } else shown = blend.from;
+      uniforms.mixAmount.value = 0;
+      blend = null;
+      if (index === shown) {
+        requestRender();
+        return;
+      }
+    }
     if (fadeMs <= 0 || shown < 0 || !active) {
       uniforms.mapA.value = texture;
       coverUv(texture, uniforms.uvA.value);
@@ -333,6 +410,8 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
     const ax = view.x + (FRAME.aimX - 0.5) * view.width * scale;
     const ay = view.top + view.height / 2 + (FRAME.aimY - 0.5) * view.height * scale;
     pivot.rotation.y = (view.angleDeg * Math.PI) / 180;
+    pivot.rotation.x = (view.pitchDeg * Math.PI) / 180;
+    applyFlat();
     // A lens whose optical axis always passes through the totem; it is moved on screen by shifting the projection,
     // so it looks the same wherever it stands (as in the stills, and as the character's camera does).
     camera.aspect = cssWidth / cssHeight;
@@ -383,9 +462,11 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
         Math.abs(next.width - view.width) < 0.05 &&
         Math.abs(next.height - view.height) < 0.05 &&
         Math.abs(next.scale - view.scale) < 1e-4 &&
-        Math.abs(next.angleDeg - view.angleDeg) < 1e-3;
+        Math.abs(next.angleDeg - view.angleDeg) < 1e-3 &&
+        Math.abs((next.pitchDeg ?? 0) - view.pitchDeg) < 1e-3;
       if (same) return;
       Object.assign(view, next);
+      view.pitchDeg = next.pitchDeg ?? 0;
       requestRender();
     },
     showScreen(index, fadeMs) {
@@ -400,6 +481,32 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
           () => {}, // the display keeps its picture
         );
     },
+    blendScreens(from, to, amount) {
+      if (disposed || from < 0 || to < 0) return;
+      const a = loaded.get(from);
+      const b = loaded.get(to);
+      if (!a || !b) {
+        // Not both there yet: the nearer one alone (the other one loads and the next call blends).
+        const near = amount < 0.5 ? from : to;
+        if (loaded.has(near)) {
+          if (!blend) engine.showScreen(near, 0);
+        } else load(near).catch(() => {});
+        load(amount < 0.5 ? to : from).catch(() => {});
+        return;
+      }
+      if (fade) finishFade();
+      if (blend && blend.from === from && blend.to === to && Math.abs(blend.amount - amount) < 1e-4) return;
+      uniforms.mapA.value = a;
+      coverUv(a, uniforms.uvA.value);
+      uniforms.mapB.value = b;
+      coverUv(b, uniforms.uvB.value);
+      uniforms.mixAmount.value = amount;
+      blend = { from, to, amount };
+      wanted = -1; // the next showScreen() applies whatever it is given
+      shown = -1;
+      requestRender();
+    },
+    setLook: applyLook,
     preload(indices) {
       for (const i of indices) if (i >= 0 && i < options.screens.length) load(i).catch(() => {});
     },
@@ -448,6 +555,8 @@ export async function createDeviceEngine(canvas: HTMLCanvasElement, options: Dev
         shown,
         wanted,
         fading: !!fade,
+        blend,
+        look: look.world.strength,
         active,
         screenAspect,
         loaded: [...loaded.keys()],

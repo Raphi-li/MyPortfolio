@@ -96,6 +96,18 @@ export const PHONE_STAGE_CLASS = {
 /** Scale of the totem at the half-way point of a change of sides, so it passes between the logo and the menu pill. */
 export const TRAVEL_SCALE_DIP = 0.86;
 
+/**
+ * The "puck-slide" change of sides (SCRJ Lakers, .work/lakers/handoff.md §4): the device tips back over its bottom
+ * edge until it lies almost flat, screen up, slides across and gets up again. Pitch −`pitchDeg` · sin(πp); the display
+ * cross-fades from the old screen to the new one while p runs through `blend`; the contact shadow widens by `shadow`
+ * (190 × 22 → about 300 × 26 at a 662 px box) as the device lies flat. No scale dip: the flat phone is low enough.
+ */
+export const PUCK_SLIDE = {
+  pitchDeg: 86,
+  blend: { from: 0.45, to: 0.55 },
+  shadow: { width: 300 / 190, height: 26 / 22 },
+} as const;
+
 /** Display change: cross-fade on scroll (ms), and under reduced motion (ms). */
 export const SCREEN_FADE_MS = 300;
 export const SCREEN_FADE_REDUCED_MS = 200;
@@ -167,7 +179,9 @@ export const angleFor = (side: DeviceSide, desktop: boolean, angles: RestAngles 
  * - `data-device-chapter="<StoryChapter>"` on each chapter section that shows the device,
  * - `data-device-spot` + `data-side` + `data-screen` on the empty box the totem stands in (one per chapter and
  *   layout – the page renders the spot of the active layout only),
- * - `data-device-gap` on each section between device chapters that has no device (the totem leaves to its side).
+ * - `data-device-gap` on each section between device chapters that has no device (the totem leaves to its side),
+ * - `data-device-glow="centre"` on a section without the device that keeps the project glow behind it, in the middle
+ *   of the window, while it is in view (SCRJ Lakers' text-only ending, handoff §5). Inside `data-device-root`.
  */
 export const DEVICE_ATTR = {
   root: "data-device-root",
@@ -176,4 +190,5 @@ export const DEVICE_ATTR = {
   side: "data-side",
   screen: "data-screen",
   gap: "data-device-gap",
+  glowCentre: "data-device-glow",
 } as const;

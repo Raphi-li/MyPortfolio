@@ -28,8 +28,16 @@
 //   → ±374°). x, top, size and the scale dip are eased as in "turn-front"; the yaw follows spinEase(p), which is
 //   symmetric about p = 0.5, so the back faces the viewer (yaw 180°) exactly at p = 0.5 – where the screen changes
 //   (DeviceStage shows it without a fade: a hard cut while the screen faces away, in both scroll directions).
+// - "puck-slide" (SCRJ Lakers, .work/lakers/handoff.md §4): R = Ry(yaw) · Rx(pitch) (three.js axes; = Rz · Rx with
+//   the model's Z up). yaw linear in p from a to b (right → left: −28° → +28°, phones ±14°); pitch = −86° · sin(πp),
+//   the top tipping away until the phone lies almost flat, screen up, at p = 0.5. x, width and height eased as above,
+//   no scale dip. Its lowest point on screen (ChoreographyInput.pivot, devices.ts `lowPoints`) stays on the "ice line",
+//   eased from the old spot's resting lower edge to the new one's: the phone pivots over its bottom edge. The display
+//   cross-fades a → b while p runs 0.45 → 0.55 (`screenBlend`, a pure function of p: the same both ways). `baseTop` is
+//   the box top without that drop: the contact shadow, the dots and the glow stay on the ground.
 import type { DeviceCrossing, DeviceSide } from "../../../content/projects";
-import { DESKTOP_TRAVEL, TRAVEL_SCALE_DIP, angleFor } from "./layout";
+import type { DeviceFrame, ModelPoint } from "./devices";
+import { DESKTOP_TRAVEL, PUCK_SLIDE, TRAVEL_SCALE_DIP, angleFor } from "./layout";
 import type { RestAngles } from "./layout";
 
 /** The sticky element that holds a spot (desktop: the spot itself; phone: its stage), as measured now. */
@@ -76,6 +84,8 @@ export interface ChoreographyInput {
   crossing?: DeviceCrossing;
   /** Turn at rest (devices.ts `restAngles`; default layout.ts DESKTOP_SPOT / PHONE_STAGE). */
   restAngles?: RestAngles;
+  /** "puck-slide": the points that can be lowest on screen and the framing (devices.ts); without: it tips about its centre. */
+  pivot?: { points: readonly ModelPoint[]; frame: DeviceFrame };
 }
 
 export type Phase = "rest" | "travel" | "exit" | "enter" | "hidden";
@@ -97,9 +107,15 @@ export interface DevicePlacement {
   scale: number;
   /** Turn about the vertical axis, degrees (negative: display towards the left). */
   angleDeg: number;
+  /** Tip about the device's horizontal axis after the turn, degrees (negative: top away from the viewer). 0 except "puck-slide". */
+  pitchDeg: number;
+  /** The box top without the drop of a tipping device (= `top` except "puck-slide"): shadow, dots and glow keep to it. */
+  baseTop: number;
   opacity: number;
   /** The screen the display should show. */
   screen: number;
+  /** "puck-slide" mid-way: show `from` cross-faded into `to` by `amount` (0…1) instead of `screen`; otherwise null. */
+  screenBlend: { from: number; to: number; amount: number } | null;
   /** Timeline index of the spot whose box the totem stands in or comes from (-1: none). */
   item: number;
 }
@@ -115,6 +131,36 @@ export const dipScale = (e: number, dip = TRAVEL_SCALE_DIP) => 1 - (1 - dip) * 4
  * while the scroll barely moves, no jolt either) and is symmetric, crossing 0.5 at p = 0.5 (back to the viewer).
  */
 export const spinEase = (p: number) => 0.5 * p + 0.5 * p * p * (3 - 2 * p);
+const smoothstep = (k: number) => k * k * (3 - 2 * k);
+
+/**
+ * How far below the aim point the device's lowest point is drawn, as a fraction of the box height, for a turn
+ * R = Ry(yaw) · Rx(pitch) about the model's origin – with the frame's camera (as engine.ts: aimed at the aim point
+ * from `elevationDeg` above at `distanceM`, the box `boxHeightM` high at the aim point), perspective included.
+ */
+export function lowestBelowAim(points: readonly ModelPoint[], frame: DeviceFrame, yawDeg: number, pitchDeg: number): number {
+  const yaw = (yawDeg * Math.PI) / 180;
+  const pitch = (pitchDeg * Math.PI) / 180;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const elevation = (frame.elevationDeg * Math.PI) / 180;
+  const ce = Math.cos(elevation), se = Math.sin(elevation);
+  const d = frame.distanceM;
+  let lowest = -Infinity;
+  for (const [px, py, pz] of points) {
+    // Rx(pitch), then Ry(yaw); the camera sits in the yz plane, so the rotated x only moves a point sideways.
+    const y1 = py * cp - pz * sp;
+    const z1 = py * sp + pz * cp;
+    const z = -px * sy + z1 * cy;
+    // Relative to the camera (aim + (0, se·d, ce·d)): up = (0, ce, −se), forward = (0, −se, −ce).
+    const ry = y1 - frame.aimHeightM - se * d;
+    const rz = z - ce * d;
+    const up = ry * ce - rz * se;
+    const depth = -ry * se - rz * ce;
+    const below = (-up * d) / depth;
+    if (below > lowest) lowest = below;
+  }
+  return lowest / frame.boxHeightM;
+}
 
 const HIDDEN: DevicePlacement = {
   visible: false,
@@ -127,8 +173,11 @@ const HIDDEN: DevicePlacement = {
   height: 0,
   scale: 1,
   angleDeg: 0,
+  pitchDeg: 0,
+  baseTop: 0,
   opacity: 0,
   screen: -1,
+  screenBlend: null,
   item: -1,
 };
 
@@ -143,6 +192,7 @@ export function pinnedTop(spot: SpotInput): number {
 export function place(input: ChoreographyInput): DevicePlacement {
   const { items, viewport, desktop, reducedMotion, restAngles } = input;
   const spin = input.crossing === "spin-360";
+  const slide = input.crossing === "puck-slide";
   const vh = viewport.height;
   const vw = viewport.width;
   if (items.length === 0 || vh <= 0 || vw <= 0) return HIDDEN;
@@ -220,9 +270,58 @@ export function place(input: ChoreographyInput): DevicePlacement {
       height: item.height,
       scale: 1,
       angleDeg: angleFor(item.side, desktop, restAngles),
+      pitchDeg: 0,
+      baseTop: top,
       opacity: 1,
       screen: screenAtRest(i),
+      screenBlend: null,
       item: i,
+    };
+  };
+
+  /** "puck-slide" between the spots k (a) and k + 1 (b) on opposite sides, at progress p (eased: e). */
+  const puckSlide = (
+    k: number,
+    a: SpotInput,
+    b: SpotInput,
+    p: number,
+    e: number,
+    fromAngle: number,
+    toAngle: number,
+  ): DevicePlacement => {
+    const angleDeg = lerp(fromAngle, toAngle, p);
+    const pitchDeg = -PUCK_SLIDE.pitchDeg * Math.sin(Math.PI * p);
+    const width = lerp(a.width, b.width, e);
+    const height = lerp(a.height, b.height, e);
+    const baseTop = lerp(restTop(k), restTop(k + 1), e);
+    let top = baseTop;
+    const pivot = input.pivot;
+    if (pivot) {
+      // The ice line: from a's resting lower edge to b's; the box is placed so that the lowest point sits on it.
+      const { aimY } = pivot.frame;
+      const low = (yaw: number, pitch: number) => aimY + lowestBelowAim(pivot.points, pivot.frame, yaw, pitch);
+      const ice = lerp(restTop(k) + low(fromAngle, 0) * a.height, restTop(k + 1) + low(toAngle, 0) * b.height, e);
+      top = ice - low(angleDeg, pitchDeg) * height;
+    }
+    const { from, to } = PUCK_SLIDE.blend;
+    const amount = smoothstep(clamp01((p - from) / (to - from)));
+    return {
+      visible: true,
+      phase: "travel",
+      progress: p,
+      crossing: true,
+      x: lerp(a.left + a.width / 2, b.left + b.width / 2, e),
+      top,
+      width,
+      height,
+      scale: 1,
+      angleDeg,
+      pitchDeg,
+      baseTop,
+      opacity: 1,
+      screen: p < 0.5 ? a.screen : b.screen,
+      screenBlend: amount > 0 && amount < 1 ? { from: a.screen, to: b.screen, amount } : null,
+      item: p < 0.5 ? k : k + 1,
     };
   };
 
@@ -246,24 +345,29 @@ export function place(input: ChoreographyInput): DevicePlacement {
     const screen = reducedMotion ? (b.headingY < vh / 2 ? b.screen : a.screen) : p < 0.5 ? a.screen : b.screen;
     const fromAngle = angleFor(a.side, desktop, restAngles);
     const toAngle = angleFor(b.side, desktop, restAngles);
+    if (slide && !sameSide && !reducedMotion) return puckSlide(k, a, b, p, e, fromAngle, toAngle);
     // A full turn more, in the direction of travel (yaw increasing when travelling left).
     const angleDeg =
       spin && !sameSide && !reducedMotion
         ? lerp(fromAngle, toAngle + 360 * Math.sign(toAngle - fromAngle), spinEase(p))
         : lerp(fromAngle, toAngle, e);
+    const top = lerp(restTop(k), restTop(k + 1), e);
     return {
       visible: true,
       phase: "travel",
       progress: p,
       crossing: !sameSide,
       x: lerp(a.left + a.width / 2, b.left + b.width / 2, e),
-      top: lerp(restTop(k), restTop(k + 1), e),
+      top,
       width: lerp(a.width, b.width, e),
       height: lerp(a.height, b.height, e),
       scale: sameSide || reducedMotion ? 1 : dipScale(e),
       angleDeg,
+      pitchDeg: 0,
+      baseTop: top,
       opacity: 1,
       screen,
+      screenBlend: null,
       item: p < 0.5 ? k : k + 1,
     };
   }
@@ -283,8 +387,11 @@ export function place(input: ChoreographyInput): DevicePlacement {
       height: a.height,
       scale: 1,
       angleDeg: angleFor(a.side, desktop, restAngles),
+      pitchDeg: 0,
+      baseTop: restTop(k),
       opacity: 1 - e,
       screen: a.screen,
+      screenBlend: null,
       item: k,
     };
   }
@@ -303,8 +410,11 @@ export function place(input: ChoreographyInput): DevicePlacement {
       height: b.height,
       scale: 1,
       angleDeg: angleFor(b.side, desktop, restAngles),
+      pitchDeg: 0,
+      baseTop: restTop(k + 1),
       opacity: e,
       screen: b.screen,
+      screenBlend: null,
       item: k + 1,
     };
   }
