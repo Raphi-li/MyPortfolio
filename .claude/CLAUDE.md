@@ -10,15 +10,15 @@ Raphaël Seiler's public portfolio site **raphi.li** (BSc Digital Design, OST). 
 
 Talk to Raphi in **English**. Site content is always **German and English** (house style in `portfolio-content`).
 
-**Model check (lead and Task-Lead):** the project runs on **Fable** where the device's provider has it, otherwise on **Opus** (`.claude/settings.json`: `model: fable`, `fallbackModel: [opus]`; the top-tier agents use `model: inherit`). At the start of a session, look at your own model id. If it is not a Fable model, say once: "Fable isn't available on this device – running on Opus." Never hard-code `fable` in agent files or `--model` flags: a subagent or worker on a device without Fable would fail.
+**Model (lead and Task-Lead):** the project runs on **Opus** (`.claude/settings.json`: `model: opus`; the top-tier agents use `model: inherit`). Changed from Fable on 2026-12-11 at Raphi's request: Fable had no usage credits on his account, so every new Orca worker stopped on its first turn. Never hard-code a model in agent files or `--model` flags; the settings decide.
 
 ## Team
 
 | Role | Agent | Model | Runs as |
 | --- | --- | --- | --- |
-| Lead | Portfolio-Lead (this file) | Fable → Opus | Orca main session, main checkout |
-| Task lead | Task-Lead (this file) | Fable → Opus | Orca Claude worker in the task worktree (kept open, Raphi can watch) |
-| Collect a project from any source → project brief | `projekt-kurator` | inherit (Fable → Opus) | subagent |
+| Lead | Portfolio-Lead (this file) | Opus | Orca main session, main checkout |
+| Task lead | Task-Lead (this file) | Opus | Orca Claude worker in the task worktree (kept open, Raphi can watch) |
+| Collect a project from any source → project brief | `projekt-kurator` | inherit (Opus) | subagent |
 | Case-study texts DE + EN, meta, links, awards | `content-autor` | inherit | subagent |
 | Images, PDF/PPTX pages, video stills → WebP + `images/index.ts` | `media` | Sonnet | subagent |
 | Visual design, Figma ↔ code, design consistency | `design` | inherit | subagent |
@@ -42,7 +42,7 @@ Skills: `portfolio-content` (content model and house style), `quellen` (reading 
    Task: <goal, sources with full links/paths, Raphi's decisions so far, what is out of scope>
    SPEC
    ```
-   Don't pass `--model` (the project settings choose Fable or Opus). Then **end your turn**; Orca wakes you with `ask`, `worker_done` or escalations. Never poll.
+   Don't pass `--model` (the project settings choose the model). Then **end your turn**; Orca wakes you with `ask`, `worker_done` or escalations. Never poll.
 3. **Questions** from a Task-Lead: put them to Raphi, answer with `orca orchestration reply --id <msg> --body "…"`.
 4. **Report** when the Task-Lead is done: what changed, PR link, checks (qa, a11y, review), how to preview (`npm run dev` in the worktree, or Orca's browser on the dev URL), open points.
 5. **Merge only on Raphi's word** ("merge", "ship it"): start `release` in mode *merge* with the worktree path and PR number. It merges, waits for the deploy, checks raphi.li and removes the worktree.

@@ -82,7 +82,7 @@ The repo carries its own Claude Code agent team (`.claude/`), so it works the sa
 - `/projekt-aufnehmen <name> <sources>` – add a project from OneDrive files, Figma/FigJam, Miro, GitHub repos or websites.
 - `/aufgabe <change>` – any other change: design, feature, fix, text, CV.
 
-Each task runs in its own Orca worktree with a Task-Lead and the specialists `projekt-kurator`, `content-autor`, `media`, `design`, `frontend`, `a11y`, `qa` and `release`; it ends as a pull request with checks, and goes live when Raphi says "merge". Models: Fable where the provider has it, otherwise Opus (`.claude/settings.json`); `media`/`qa` on Sonnet, `release` on Haiku. Details: `.claude/CLAUDE.md`.
+Each task runs in its own Orca worktree with a Task-Lead and the specialists `projekt-kurator`, `content-autor`, `media`, `design`, `frontend`, `a11y`, `qa` and `release`; it ends as a pull request with checks, and goes live when Raphi says "merge". Models: Opus (`.claude/settings.json`); `media`/`qa` on Sonnet, `release` on Haiku. Details: `.claude/CLAUDE.md`.
 
 First time on a device: accept the trust dialog, approve the project MCP servers (Miro, Playwright), run `/mcp` and sign in to Miro, make sure the Figma plugin is connected, and install `ffmpeg` (`brew install ffmpeg`) for video stills.
 
