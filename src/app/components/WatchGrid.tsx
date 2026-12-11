@@ -12,7 +12,7 @@ import {
 import { useLanguage } from "../context/LanguageContext";
 import { projects, Project } from "../../content/projects";
 
-type Bubble = { key: string; src: string; contain: boolean; project: Project };
+type Bubble = { key: string; src: string; contain: boolean; inset?: number; project: Project };
 
 /** One "app icon" per project: its logo, or the card image if it has none. */
 function bubbleFor(project: Project): Bubble {
@@ -23,6 +23,8 @@ function bubbleFor(project: Project): Bubble {
     src,
     // logos and cut-outs keep their transparent edges, photos and full-bleed app icons (logoFill) fill the circle
     contain: !(src === images.logo && images.logoFill) && (src === images.logo || !images.hero.includes(src)),
+    // a logo's own margin on white (logoInset), otherwise the 14 % of p-[14%]
+    inset: src === images.logo ? images.logoInset : undefined,
     project,
   };
 }
@@ -136,6 +138,7 @@ function Icon({
           alt={`${bubble.project.meta.title} – ${bubble.project.meta.tagline[lang]}`}
           draggable={false}
           loading="lazy"
+          style={bubble.contain && bubble.inset !== undefined ? { padding: `${bubble.inset}%` } : undefined}
           className={`w-full h-full select-none ${bubble.contain ? "object-contain p-[14%]" : "object-cover"}`}
         />
       </Link>
