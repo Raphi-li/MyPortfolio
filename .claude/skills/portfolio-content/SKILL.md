@@ -24,7 +24,7 @@ The folder name equals `meta.id`, which is also the URL `/#/projects/<id>`. Use 
 - **`content.ts`** – `title`, `subtitle`, `charter` (what and for whom, the brief), optional `goal`, `process` / `result` / `testing` (string or a list of `{ title, desc }` – e.g. Discover/Define/Develop/Deliver), `highlight`, `reflection`. Sections left out are not rendered – leave them out rather than padding.
 - **`links.ts`** – optional `prototype` (Figma proto link with `hide-ui=1`), `website`, `repo`.
 - **`awards.ts`** – `Award[]` (`status: "won" | "nominated"`, title/result/date/description {de,en}, optional image, link); `[]` with the comment `// No awards yet.` if none.
-- **`images/index.ts`** – imports the image files and exports `images: ProjectImages`: `card` (overview card), optional `logo` (the app icon in the home Projects grid; `logoFill: true` when it is a full-bleed icon that fills its circle, e.g. SGKB), `hero` (one = full width, several = grid), optional `processFigures` (Figure[]), optional `highlightFigure`, `gallery` (home carousel). `Figure = { src, alt, caption?: {de,en}, blend? }`.
+- **`images/index.ts`** – imports the image files and exports `images: ProjectImages`: `card` (overview card), optional `logo` (the app icon in the home Projects grid; `logoFill: true` when it is a full-bleed icon that fills its circle; `logoInset` (% per side, default 14) when a mark needs more room, e.g. SGKB's square logo at 20), `hero` (one = full width, several = grid), optional `processFigures` (Figure[]), optional `highlightFigure`, `gallery` (home carousel). `Figure = { src, alt, caption?: {de,en}, blend? }`.
 - **`index.ts`** – `export const <id>: Project = { meta, content, links, images, awards };`
 
 ### Optional: 3D device page

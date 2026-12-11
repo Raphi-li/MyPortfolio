@@ -1,5 +1,5 @@
 import card from "./card.webp";
-import logo from "./logo.webp";
+import logo from "./logo.svg";
 import mascot from "./mascot.webp";
 import screen1 from "./screens/s1.webp";
 import screen2 from "./screens/s2.webp";
@@ -38,16 +38,17 @@ import type { ProjectImages } from "../../types";
 //   left = yaw +18); phone = front view, 600 x 458, the same file for both sides.
 // crops/: detail crops of the screens at 2x, 960 x 420 (box 480 x 210; chapters 4 and 5 show the UI at 77 %).
 // compare/: before (first prototype, Nov 2026) and after (current build), 944 x 590 (box 472 x 295).
-// card.webp: the laptop with screen 1 on a soft #008751 glow (transparent). logo.webp: app icon, a handout with a check
-//   mark on #008751 (own glyph, no bank logo). mascot.webp: the prototype's mascot still, transparent, trimmed to
+// card.webp: the laptop with screen 1 on a soft #008751 glow (transparent). logo.svg: the St.Galler Kantonalbank logo
+//   (square outline, chevron), traced as a vector from Raphi's 155 x 161 px file (2026-12-11), green #00914A as measured
+//   there; the white inside the square is part of the file. mascot.webp: the prototype's mascot still, transparent, trimmed to
 //   the figure (268 x 393 of the 480 x 600 still) so that its box height is the figure's height (handoff §5: 72 / 130 / 87 px).
 // Alt texts, captions and terms: content-autor (texts.ts).
 
 export const images: ProjectImages = {
   card,
   logo,
-  // a full-bleed app icon (green to the edges): it fills its circle in the home grid
-  logoFill: true,
+  // the bank's square mark on white: inset so that the square's corners stay clear of the circle in the home grid
+  logoInset: 20,
   // no hero photo: the page's device story is the cover
   hero: [],
   gallery: [card],

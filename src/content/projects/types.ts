@@ -227,6 +227,11 @@ export interface ProjectImages {
    * instead of standing on white with a margin, as a cut-out does.
    */
   logoFill?: boolean;
+  /**
+   * Margin around a logo on white in the home Projects grid, in % of the circle's diameter per side (default 14).
+   * Square marks need more, so that their corners stay inside the circle (from about 15 % up).
+   */
+  logoInset?: number;
   /** Hero images: one = full width, several = grid */
   hero: string[];
   /** Figures shown below the process text */
