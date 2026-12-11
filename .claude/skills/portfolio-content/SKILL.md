@@ -31,11 +31,23 @@ The folder name equals `meta.id`, which is also the URL `/#/projects/<id>`. Use 
 
 A project gets the scroll story with a 3D device only when all three are set; without them (or with a device that isn't built yet) it keeps the standard detail page. Reference: `spryte`.
 
-- **`meta.device`** – `"signage"` (the digital-signage totem, the only one built). `imac`, `macbook`, `iphone-black`, `iphone-burgundy` are reserved.
-- **`images.screens`** – `DeviceScreen[]`, the pictures for the display: `src` (signage: 1080 × 1920 WebP, 9:16), `alt` {de,en} (describes what is on the screen – read out in place of the 3D layer), `stills` (pre-rendered device pictures for loading / no WebGL), by side: `{ right?: { desktop, phone }, left?: {…} }`. Files in `images/device/totem-<screen>-<right|left>-<desktop|phone>.webp`, transparent, no shadow: desktop 698 × 1400 (±28°), phone 504 × 1011 (±14°). `right` for every screen (also used under reduced motion), `left` only for screens shown on a left step.
-- **`content.story`** – `StoryStep[]`, `{ chapter: "intro" | "charter" | "goal" | "result" | "reflection", screen: <index into images.screens> }`, in page order. Swapping a screen is a one-line change here. Sides are not data: they alternate per step, starting right (intro R, charter L, goal R, …).
+- **`meta.device`** – built: `"signage"` (the digital-signage totem) and `"iphone-orange"` (iPhone 18 Pro Max in Cosmic Orange – a recoloured third-party model, credited in `ATTRIBUTIONS.md`). `imac`, `macbook`, `iphone-black`, `iphone-burgundy` are reserved. Each device is one entry of the device registry (`src/app/components/device/devices.ts`).
+- **`meta.crossing`** – optional, how the device changes sides between chapters: `"turn-front"` (default, SPRYTE: turns through the front, screens cross-fade) or `"spin-360"` (Migros: a full turn, the screen changes while the back faces the viewer). Each project page gets its own move.
+- **`images.screens`** – `DeviceScreen[]`, the pictures for the display: `src` (signage: 1080 × 1920 WebP, 9:16; iPhone: 1206 × 2622 WebP), `alt` {de,en} (describes what is on the screen – read out in place of the 3D layer), `stills` (pre-rendered device pictures for loading / no WebGL), by side: `{ right?: { desktop, phone }, left?: {…} }`. Files in `images/device/<totem|phone>-<screen>-<right|left>-<desktop|phone>.webp`, transparent, no shadow: totem desktop 698 × 1400, phone 504 × 1011; iPhone desktop 648 × 1324, phone 486 × 990 (desktop ±28°, phones ±14°). `right` for every screen (also used under reduced motion), `left` only for screens shown on a left step.
+- **`content.story`** – `StoryStep[]`, `{ chapter, screen: <index into images.screens> }`, in page order; chapters `"intro" | "charter" | "goal" | "result" | "reflection"` (SPRYTE) or `"intro" | "charter" | "reserve" | "pickup" | "result"` (chapter-block page). Swapping a screen is a one-line change here. Sides are not data: they alternate per step, starting right (intro R, charter L, goal R, …).
 
-Reference projects: `spryte` (long case study with process/testing/result lists), `fishing` (short one, process figures with `blend`).
+#### Chapter-block page (reference: `migros`)
+
+Setting `content.chapters` switches a device page to the chapter-block layout (`DeviceStoryPage`): device chapters with sections in between (process, store concept, film + highlight, reflection ending). SPRYTE leaves it out and keeps its own layout.
+
+- **`content.chapters`** – per device chapter after the intro: `{ eyebrow, title?, body: { de: string[], en: string[] } }` (body = paragraphs). Without `title` the eyebrow is the chapter's heading (the charter: eyebrow "Project Charter"; the lead statement above it is `content.charter`).
+- **`content.headings`** – the section h2s that are project copy: `process`, `concept`, `film` (e.g. "From problem to idea."). The eyebrow words come from `translations.ts`.
+- **`content.process`** – the numbered process tiles (01–04); **`content.testing`** becomes the last tile "Test": item 0 is the intro with an empty `title`, the other items are findings; an item with an empty `desc` is shown as a statement on its own (never repeat the title).
+- **`content.concept`** – `Localized<TitledText[]>`, the store / service concept tiles, numbered 01… by the page.
+- **`content.video`** – a film, poster only until the visitor clicks play: `title` (accessible name), `caption`, `duration` (ISO, "PT2M36S"), `durationLabel` ("2:36"), `poster` (import, 16:9 WebP) + `posterAlt` {de,en}, `src` (self-hosted MP4 under `public/media/<id>/`, URL "/media/<id>/…") or `embed` (youtube-nocookie fallback), `captions` (WebVTT tracks `{ lang, src, label }`; empty = no captions), optional `transcript` (`Localized<string[]>`, from the same tracks), `generated: true` while subtitles/transcript are machine-made and not yet reviewed by Raphi. On the chapter-block page the film sits in the dark highlight card next to `content.highlight`; `images.highlightFigure` is not used there.
+- **`images.reflectionFigure`** – `Figure` beside the reflection at the page end (e.g. a film still with a caption). The page sets the reflection's first sentence as the lead; separate paragraphs with `"\n\n"`.
+
+Reference projects: `spryte` (long case study with process/testing/result lists, device page), `migros` (chapter-block device page with film), `fishing` (short one, process figures with `blend`).
 
 ## House style
 

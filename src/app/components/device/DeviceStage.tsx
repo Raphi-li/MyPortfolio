@@ -1,7 +1,8 @@
 // The page-side half of the 3D device layer. The project page imports only this file (and layout.ts /
 // ProgressDots.tsx); three.js, the model loader and the meshopt decoder come in through ONE dynamic import() of
 // ./runtime after mount, so the page's first paint never waits for them. What reaches the page's bundle: this file,
-// choreography.ts (pure), timeline.ts (DOM reading), layout.ts, ProgressDots.tsx.
+// choreography.ts (pure), timeline.ts (DOM reading), layout.ts, devices.ts (the device profiles; their model files are
+// lazy imports of their own, fetched alongside the runtime), ProgressDots.tsx.
 //
 // Layers, bottom to top, in the page's one stacking context (Layout.tsx: <main> and the page wrapper form none; the
 // <body> isolates, so z −1 / −2 still paint above the page colour):
@@ -31,12 +32,12 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useReducedMotion } from "motion/react";
-import type { DeviceId, DeviceScreen } from "../../../content/projects";
+import type { DeviceCrossing, DeviceId, DeviceScreen } from "../../../content/projects";
 import { easeInOut, place, screensNear } from "./choreography";
 import type { ChoreographyInput, DevicePlacement, TimelineItem } from "./choreography";
 import { Timeline } from "./timeline";
+import { deviceProfile, isBuiltDevice } from "./devices";
 import {
-  CONTACT_SHADOW,
   DEVICE_ATTR,
   DEVICE_FADE_HEIGHT_CLASS,
   DEVICE_VEIL_MASK,
@@ -49,10 +50,7 @@ import {
   GLOW_HIDDEN_CLASS,
   SCREEN_FADE_MS,
   SCREEN_FADE_REDUCED_MS,
-  SHADOW_GRADIENT,
-  SHADOW_STRENGTH_CLASS,
-  TOTEM_FRAME,
-  glowVars,
+  shadowPaint,
 } from "./layout";
 import { ProgressDots } from "./ProgressDots";
 import type { DeviceEngine } from "./runtime";
@@ -60,8 +58,10 @@ import type { DeviceEngine } from "./runtime";
 export type DeviceStageStatus = "loading" | "ready" | "failed" | "off";
 
 export interface DeviceStageProps {
-  /** The prop to show; only "signage" is built (any other: "off"). */
+  /** The prop to show (devices.ts; one that is not built: "off"). */
   device: DeviceId;
+  /** How it changes sides (meta.crossing); default: the device's own (devices.ts). */
+  crossing?: DeviceCrossing;
   /** The display pictures; index = `data-screen` of the spots. */
   screens: DeviceScreen[];
   /** Project colour (meta.color) for the glow. */
@@ -102,11 +102,13 @@ function setVeil(layer: HTMLElement, veil: number) {
   if (!on) style.removeProperty("--veil");
 }
 
-export function DeviceStage({ device, screens, color, rootRef, onStatusChange }: DeviceStageProps) {
+export function DeviceStage({ device, crossing: crossingProp, screens, color, rootRef, onStatusChange }: DeviceStageProps) {
   const reducedMotion = !!useReducedMotion();
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => true);
   // Phones under reduced motion: no 3D – the stills per stage do the same job, without a GPU.
-  const off = device !== "signage" || screens.length === 0 || (!desktop && reducedMotion);
+  const off = !isBuiltDevice(device) || screens.length === 0 || (!desktop && reducedMotion);
+  const profile = deviceProfile(device);
+  const crossing = crossingProp ?? profile.crossing;
 
   const [status, setStatus] = useState<DeviceStageStatus>(off ? "off" : "loading");
   const [reveal, setReveal] = useState<Reveal>("hidden");
@@ -122,8 +124,8 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
   // Read by the frame loop (outside React).
   const engineRef = useRef<DeviceEngine | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const modeRef = useRef({ desktop, reducedMotion });
-  modeRef.current = { desktop, reducedMotion };
+  const modeRef = useRef({ desktop, reducedMotion, profile, crossing });
+  modeRef.current = { desktop, reducedMotion, profile, crossing };
   const placementRef = useRef<DevicePlacement | null>(null);
   const itemsRef = useRef<TimelineItem[]>([]);
   const statusRef = useRef(status);
@@ -161,13 +163,15 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
       const layer = layerRef.current;
       const t = ensureTimeline();
       if (!layer || !t) return;
-      const { desktop: isDesk, reducedMotion: reduced } = modeRef.current;
+      const { desktop: isDesk, reducedMotion: reduced, profile: prof, crossing: move } = modeRef.current;
       const items = t.read();
       const input: ChoreographyInput = {
         items,
         viewport: { width: layer.clientWidth, height: layer.clientHeight },
         desktop: isDesk,
         reducedMotion: reduced,
+        crossing: move,
+        restAngles: prof.restAngles,
       };
       const p = place(input);
       itemsRef.current = items;
@@ -186,15 +190,15 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
       const cy = p.top + p.height / 2;
       const shadow = shadowRef.current;
       if (shadow) {
-        const w = CONTACT_SHADOW.width * p.width * s;
-        const h = CONTACT_SHADOW.height * p.height * s;
-        const y = cy + (CONTACT_SHADOW.centerY - 0.5) * p.height * s;
+        const w = prof.shadow.width * p.width * s;
+        const h = prof.shadow.height * p.height * s;
+        const y = cy + (prof.shadow.centerY - 0.5) * p.height * s;
         shadow.style.transform = `translate3d(${p.x - w / 2}px, ${y - h / 2}px, 0) scale(${w / 100}, ${h / 100})`;
         shadow.style.opacity = visible ? String(p.opacity) : "0";
       }
       const dots = dotsRef.current;
       if (dots) {
-        const y = cy + (TOTEM_FRAME.baseBottom - 0.5) * p.height * s + DOTS_GAP_PX;
+        const y = cy + (prof.frame.dotsAnchor - 0.5) * p.height * s + DOTS_GAP_PX;
         dots.style.transform = `translate3d(${p.x}px, ${y}px, 0) translateX(-50%)`;
         // While changing sides the dots fade out towards the half-way point (they would cross the next heading).
         const travel = p.phase === "travel" && p.scale < 1 ? Math.abs(1 - 2 * easeInOut(p.progress)) : 1;
@@ -202,7 +206,8 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
       }
       const glow = glowRef.current;
       if (glow) {
-        if (p.visible) glow.style.transform = `translate3d(${p.x - layer.clientWidth / 2}px, 0, 0)`;
+        const dy = prof.desktopGlow?.followY ? p.top + p.height / 2 - layer.clientHeight / 2 : 0;
+        if (p.visible) glow.style.transform = `translate3d(${p.x - layer.clientWidth / 2}px, ${dy}px, 0)`;
         glow.style.opacity = p.visible ? String(p.opacity) : "0";
       }
       if (canvasRef.current) canvasRef.current.style.opacity = String(p.opacity);
@@ -217,8 +222,11 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
         engine.setActive(visible && !document.hidden);
         if (visible) {
           engine.setView({ x: p.x, top: p.top, width: p.width, height: p.height, scale: s, angleDeg: p.angleDeg });
-          // Out of view the display changes at once (it comes back with the new screen already on).
-          engine.showScreen(p.screen, wasVisible ? (reduced ? SCREEN_FADE_REDUCED_MS : SCREEN_FADE_MS) : 0);
+          // Out of view the display changes at once (it comes back with the new screen already on). "spin-360": always
+          // a hard cut – while travelling it comes at p = 0.5, with the back to the viewer; under reduced motion a
+          // plain swap (handoff §4, §9).
+          const fadeMs = !wasVisible || move === "spin-360" ? 0 : reduced ? SCREEN_FADE_REDUCED_MS : SCREEN_FADE_MS;
+          engine.showScreen(p.screen, fadeMs);
           // The neighbours' pictures only once the 3D totem has taken over: their upload is synchronous and would
           // stall the hand-over fade (finishHandover preloads them right after it).
           if (statusRef.current === "ready") engine.preload(screensNear(items, p));
@@ -306,7 +314,7 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
   // A change of layout or of the motion preference: the page renders other spots / sides.
   useEffect(() => {
     scheduleRef.current();
-  }, [desktop, reducedMotion]);
+  }, [desktop, reducedMotion, device, crossing]);
 
   // --- engine --------------------------------------------------------------------------------------------------------
   const screensKey = screens.map((s) => s.src).join("\n");
@@ -414,10 +422,16 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
       timer = window.setTimeout(finishHandover, HANDOVER_MS + 34);
     };
 
-    import("./runtime")
-      .then(async (runtime) => {
+    // The runtime (three.js) and the model's URL (a chunk of its own per device) load in parallel.
+    const { model, screenMesh, frame, look } = deviceProfile(device);
+    Promise.all([import("./runtime"), model()])
+      .then(async ([runtime, modelUrl]) => {
         if (cancelled) return;
         const engine = await runtime.createDeviceEngine(target, {
+          modelUrl,
+          screenMesh,
+          frame,
+          look,
           screens: urls,
           maxPixelRatio: MAX_PIXEL_RATIO,
           signal: abort.signal,
@@ -452,7 +466,7 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
       restoreStills();
       release();
     };
-  }, [off, screensKey, rootRef]);
+  }, [off, device, screensKey, rootRef]);
 
   const dotCount = screens.length;
 
@@ -466,8 +480,14 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
       >
         <div
           ref={glowRef}
-          className={`shrink-0 size-[var(--glow-size,150vmin)] opacity-0 transition-opacity duration-300 motion-reduce:transition-none ${GLOW_COLOR_CLASS}`}
-          style={{ ...glowVars(color), background: GLOW_GRADIENT } as CSSProperties}
+          className={`shrink-0 ${profile.desktopGlow ? "" : "size-[var(--glow-size,150vmin)]"} opacity-0 transition-opacity duration-300 motion-reduce:transition-none ${GLOW_COLOR_CLASS}`}
+          style={
+            {
+              ...profile.glowVars(color),
+              ...(profile.desktopGlow && { width: profile.desktopGlow.sizeCss, height: profile.desktopGlow.sizeCss }),
+              background: GLOW_GRADIENT,
+            } as CSSProperties
+          }
         />
       </div>
 
@@ -485,8 +505,8 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
       >
         <div
           ref={shadowRef}
-          className={`absolute left-0 top-0 size-[100px] origin-top-left ${SHADOW_STRENGTH_CLASS}`}
-          style={{ background: SHADOW_GRADIENT, opacity: 0 }}
+          className={`absolute left-0 top-0 size-[100px] origin-top-left ${profile.shadow.strengthClass}`}
+          style={{ ...shadowPaint(profile.shadow.paint), opacity: 0 }}
         />
         <div ref={canvasHostRef} className="absolute inset-0" />
         {desktop && (
@@ -499,19 +519,21 @@ export function DeviceStage({ device, screens, color, rootRef, onStatusChange }:
       {/* Without the 3D layer (desktop): the dots under each still, inside its spot. */}
       {desktop &&
         status !== "ready" &&
-        spots.map((spot, i) => createPortal(<SpotDots count={dotCount} spot={spot} />, spot, i))}
+        spots.map((spot, i) =>
+          createPortal(<SpotDots count={dotCount} spot={spot} anchor={profile.frame.dotsAnchor} />, spot, i),
+        )}
     </>
   );
 }
 
 /** Progress dots under a still, drawn inside its spot (a positioned box: the desktop spot is sticky). */
-function SpotDots({ spot, count }: { spot: HTMLElement; count: number }) {
+function SpotDots({ spot, count, anchor }: { spot: HTMLElement; count: number; anchor: number }) {
   const screen = Number(spot.getAttribute(DEVICE_ATTR.screen) ?? 0);
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none absolute left-1/2 -translate-x-1/2"
-      style={{ top: `calc(${TOTEM_FRAME.baseBottom * 100}% + ${DOTS_GAP_PX}px)` }}
+      style={{ top: `calc(${anchor * 100}% + ${DOTS_GAP_PX}px)` }}
     >
       <ProgressDots count={count} active={screen} />
     </div>

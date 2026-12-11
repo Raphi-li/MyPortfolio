@@ -10,25 +10,24 @@
 // The DOM order is the same for both sides (head, body, picture); left / right is CSS only.
 import { useLayoutEffect, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import type { DeviceScreen, DeviceSide, StoryChapter } from "../../../content/projects";
+import type { DeviceId, DeviceScreen, DeviceSide, StoryChapter } from "../../../content/projects";
 import { useLanguage } from "../../context/LanguageContext";
+import { deviceProfile } from "../device/devices";
+import type { DeviceProfile } from "../device/devices";
 import {
-  CONTACT_SHADOW,
-  DESKTOP_SPOT,
   DEVICE_ATTR,
   GLOW_COLOR_CLASS,
   GLOW_GRADIENT,
   GLOW_HIDDEN_CLASS,
   PHONE_STAGE,
   PHONE_STAGE_CLASS,
-  SHADOW_GRADIENT,
-  SHADOW_STRENGTH_CLASS,
-  glowVars,
+  shadowPaint,
 } from "../device/layout";
 import { ProgressDots } from "../device/ProgressDots";
 import { EDGE_FADE_ATTR, edgeFadeClass, edgeFadeStyle, edgeFadeTopOnlyStyle } from "./useEdgeFade";
 
 interface SpotProps {
+  profile: DeviceProfile;
   side: DeviceSide;
   screenIndex: number;
   screen: DeviceScreen;
@@ -41,11 +40,12 @@ interface SpotProps {
   style?: CSSProperties;
 }
 
-/** The totem's box. Its rectangle is where DeviceStage draws the totem; the still fills it exactly. */
-function Spot({ side, screenIndex, screen, form, ready, eager, className = "", style }: SpotProps) {
+/** The device's box. Its rectangle is where DeviceStage draws the device; the still fills it exactly. */
+function Spot({ profile, side, screenIndex, screen, form, ready, eager, className = "", style }: SpotProps) {
   const { lang } = useLanguage();
   const still = screen.stills[side] ?? screen.stills.right ?? screen.stills.left;
-  const size = form === "desktop" ? { width: 698, height: 1400 } : { width: 504, height: 1011 };
+  const size = profile.stills[form];
+  const shadow = profile.shadow;
   const markers = {
     [DEVICE_ATTR.spot]: "",
     [DEVICE_ATTR.side]: side,
@@ -58,13 +58,13 @@ function Spot({ side, screenIndex, screen, form, ready, eager, className = "", s
         // change at the hand-over. Drawn before the picture, so the picture covers it.
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute ${SHADOW_STRENGTH_CLASS}`}
+          className={`pointer-events-none absolute ${shadow.strengthClass}`}
           style={{
-            left: `${(1 - CONTACT_SHADOW.width) * 50}%`,
-            width: `${CONTACT_SHADOW.width * 100}%`,
-            top: `${(CONTACT_SHADOW.centerY - CONTACT_SHADOW.height / 2) * 100}%`,
-            height: `${CONTACT_SHADOW.height * 100}%`,
-            background: SHADOW_GRADIENT,
+            left: `${(1 - shadow.width) * 50}%`,
+            width: `${shadow.width * 100}%`,
+            top: `${(shadow.centerY - shadow.height / 2) * 100}%`,
+            height: `${shadow.height * 100}%`,
+            ...shadowPaint(shadow.paint),
           }}
         />
       )}
@@ -86,6 +86,8 @@ function Spot({ side, screenIndex, screen, form, ready, eager, className = "", s
 }
 
 export interface DeviceChapterProps {
+  /** The 3D prop (devices.ts): its spot sizes, stills, shadow and glow. Default: SPRYTE's totem. */
+  device?: DeviceId;
   chapter: StoryChapter;
   side: DeviceSide;
   screenIndex: number;
@@ -101,17 +103,24 @@ export interface DeviceChapterProps {
   head: ReactNode;
   /** The chapter's text. Phone: below the stage. */
   body: ReactNode;
+  /**
+   * Phone: where the progress dots sit in the head column – "end": at its foot (SPRYTE); "head": 20 px under the
+   * heading, centred with it (Migros, M1/M2).
+   */
+  phoneDots?: "end" | "head";
+  /** Desktop: the text column's vertical padding (default: intro `pt-[10.5rem] pb-[9.5rem]`, others `py-[120px]`). */
+  desktopPadding?: string;
 }
 
 export function DeviceChapter(props: DeviceChapterProps) {
   const { chapter, side, desktop } = props;
   const chapterAttr = { [DEVICE_ATTR.chapter]: chapter };
   const intro = chapter === "intro";
+  const profile = deviceProfile(props.device);
 
   if (desktop) {
     const right = side === "right";
-    const spotHeight = DESKTOP_SPOT.heightCss;
-    const spotTop = DESKTOP_SPOT.stickyTopCss;
+    const { heightCss: spotHeight, stickyTopCss: spotTop, widthCss: spotWidth, edgeInsetPx } = profile.desktopSpot;
     return (
       <section
         {...chapterAttr}
@@ -121,7 +130,7 @@ export function DeviceChapter(props: DeviceChapterProps) {
       >
         <div
           className={`row-start-1 flex flex-col ${right ? "col-start-1" : "col-start-2"} ${
-            intro ? "pt-[10.5rem] pb-[9.5rem]" : "py-[120px]"
+            props.desktopPadding ?? (intro ? "pt-[10.5rem] pb-[9.5rem]" : "py-[120px]")
           }`}
         >
           {props.before}
@@ -141,6 +150,7 @@ export function DeviceChapter(props: DeviceChapterProps) {
           style={{ paddingTop: spotTop, paddingBottom: `calc(100vh - ${spotHeight} - ${spotTop})` }}
         >
           <Spot
+            profile={profile}
             side={side}
             screenIndex={props.screenIndex}
             screen={props.screen}
@@ -149,12 +159,13 @@ export function DeviceChapter(props: DeviceChapterProps) {
             eager={intro}
             className="shrink-0"
             style={{
-              width: DESKTOP_SPOT.widthCss,
+              width: spotWidth,
               height: spotHeight,
               position: "sticky",
               top: spotTop,
-              // Centre of the totem at 71.5 % / 28.5 % of a 1440 px window: 44 px inside the content edge.
-              [right ? "marginRight" : "marginLeft"]: `clamp(0px, calc(100% - ${DESKTOP_SPOT.widthCss}), 44px)`,
+              // The device's centre at its place in a 1440 px window (SPRYTE 71.5 % / 28.5 %: 44 px inside the content
+              // edge; Migros x 1030 / 410: 56 px).
+              [right ? "marginRight" : "marginLeft"]: `clamp(0px, calc(100% - ${spotWidth}), ${edgeInsetPx}px)`,
             }}
           />
         </div>
@@ -162,7 +173,7 @@ export function DeviceChapter(props: DeviceChapterProps) {
     );
   }
 
-  return <PhoneChapter {...props} />;
+  return <PhoneChapter {...props} profile={profile} />;
 }
 
 /**
@@ -176,11 +187,11 @@ export function DeviceChapter(props: DeviceChapterProps) {
  * The stage is at least PHONE_STAGE.heightPx high and grows with its text (WCAG 1.4.12); the backdrop follows its
  * height (`--stage-h`).
  */
-function PhoneChapter(props: DeviceChapterProps) {
-  const { chapter, side } = props;
+function PhoneChapter(props: DeviceChapterProps & { profile: DeviceProfile }) {
+  const { chapter, side, profile } = props;
   const chapterAttr = { [DEVICE_ATTR.chapter]: chapter };
   const intro = chapter === "intro";
-  const { spot } = PHONE_STAGE;
+  const spot = profile.phoneSpot;
   // Centre of the spot from the stage's side edge (the stage spans the window width: -mx-6 undoes the page padding).
   const spotCentrePx = spot.sideInsetPx + spot.widthPx / 2;
 
@@ -225,7 +236,7 @@ function PhoneChapter(props: DeviceChapterProps) {
             className={`absolute inset-y-0 ${GLOW_COLOR_CLASS}`}
             style={
               {
-                ...glowVars("var(--accent)"),
+                ...profile.glowVars("var(--accent)"),
                 "--glow-falloff-mid-stop": PHONE_STAGE.glow.midStop,
                 "--glow-falloff-far-stop": PHONE_STAGE.glow.farStop,
                 width: PHONE_STAGE.glow.widthCss,
@@ -248,10 +259,20 @@ function PhoneChapter(props: DeviceChapterProps) {
         style={{ minHeight: PHONE_STAGE.heightPx, marginTop: `calc(-1 * var(--stage-h, ${PHONE_STAGE.heightPx}px))` }}
       >
         <div className="flex min-w-0 flex-1 flex-col" style={{ maxWidth: PHONE_STAGE.headColumnPx }}>
-          <div className="my-auto pt-4">{props.head}</div>
-          <ProgressDots count={props.screenCount} active={props.screenIndex} className="pb-5" />
+          {props.phoneDots === "head" ? (
+            <div className="my-auto py-4">
+              {props.head}
+              <ProgressDots count={props.screenCount} active={props.screenIndex} className="mt-5" />
+            </div>
+          ) : (
+            <>
+              <div className="my-auto pt-4">{props.head}</div>
+              <ProgressDots count={props.screenCount} active={props.screenIndex} className="pb-5" />
+            </>
+          )}
         </div>
         <Spot
+          profile={profile}
           side={side}
           screenIndex={props.screenIndex}
           screen={props.screen}

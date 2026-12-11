@@ -7,7 +7,8 @@
 // - At rest the totem stands in its spot's box. The box is sticky; the totem keeps the box's pinned height (the
 //   `top` the box sticks at) while the box itself is still on its way to that line or is being pushed out by the
 //   end of its chapter, so it stays calm beside the text. Only the first spot (page top) comes up with its box, and
-//   only the last one (page end, D10) scrolls out with it.
+//   only the last one (page end, D10) scrolls out with it – also when a section without the device ends the page
+//   (Migros' reflection ending): it does not leave sideways then.
 // - Spot → spot: travel while the next chapter's top moves from 75 % to 25 % of the window height (desktop), eased
 //   in-out; x from spot to spot, the turn passes through 0° (the display never turns away), a scale dip to 0.86 at
 //   the half-way point, the display changes when p crosses 0.5. Phone: the same while the next sticky stage pushes the
@@ -19,8 +20,17 @@
 // - `crossing` marks a change of sides; DeviceStage then draws the totem behind the page's text.
 // - Reduced motion: no travel, turn or scale dip (the page puts every spot on the right); the display changes when
 //   the next chapter's heading passes the middle of the window.
-import type { DeviceSide } from "../../../content/projects";
+//
+// The move of a change of sides (ChoreographyInput.crossing, each project its own; .work/migros-3d-phone/contracts.md §2):
+// - "turn-front" (SPRYTE): the turn passes through 0°, the display never turns away (above).
+// - "spin-360" (Migros): a full turn plus the change of side, in the direction of travel – start yaw a, end yaw
+//   b + 360° (right → left: −28° → +388°, counter-clockwise seen from above; left → right: +28° → −388°; phones ±14°
+//   → ±374°). x, top, size and the scale dip are eased as in "turn-front"; the yaw follows spinEase(p), which is
+//   symmetric about p = 0.5, so the back faces the viewer (yaw 180°) exactly at p = 0.5 – where the screen changes
+//   (DeviceStage shows it without a fade: a hard cut while the screen faces away, in both scroll directions).
+import type { DeviceCrossing, DeviceSide } from "../../../content/projects";
 import { DESKTOP_TRAVEL, TRAVEL_SCALE_DIP, angleFor } from "./layout";
+import type { RestAngles } from "./layout";
 
 /** The sticky element that holds a spot (desktop: the spot itself; phone: its stage), as measured now. */
 export interface PinInput {
@@ -62,6 +72,10 @@ export interface ChoreographyInput {
   viewport: { width: number; height: number };
   desktop: boolean;
   reducedMotion: boolean;
+  /** How the device changes sides (default "turn-front"). */
+  crossing?: DeviceCrossing;
+  /** Turn at rest (devices.ts `restAngles`; default layout.ts DESKTOP_SPOT / PHONE_STAGE). */
+  restAngles?: RestAngles;
 }
 
 export type Phase = "rest" | "travel" | "exit" | "enter" | "hidden";
@@ -96,6 +110,11 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const easeInOut = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
 /** Scale through a change of sides: 1 → dip at the half-way point → 1. */
 export const dipScale = (e: number, dip = TRAVEL_SCALE_DIP) => 1 - (1 - dip) * 4 * e * (1 - e);
+/**
+ * Yaw progress of a "spin-360" crossing: half linear, half smoothstep – it starts and ends at half speed (no standstill
+ * while the scroll barely moves, no jolt either) and is symmetric, crossing 0.5 at p = 0.5 (back to the viewer).
+ */
+export const spinEase = (p: number) => 0.5 * p + 0.5 * p * p * (3 - 2 * p);
 
 const HIDDEN: DevicePlacement = {
   visible: false,
@@ -122,19 +141,26 @@ export function pinnedTop(spot: SpotInput): number {
  * Place the totem. Pure: same input, same output.
  */
 export function place(input: ChoreographyInput): DevicePlacement {
-  const { items, viewport, desktop, reducedMotion } = input;
+  const { items, viewport, desktop, reducedMotion, restAngles } = input;
+  const spin = input.crossing === "spin-360";
   const vh = viewport.height;
   const vw = viewport.width;
   if (items.length === 0 || vh <= 0 || vw <= 0) return HIDDEN;
   /** Desktop with motion: leaves sideways at gaps. Otherwise it scrolls out with its box. */
   const slideGaps = desktop && !reducedMotion;
+  /**
+   * A gap with no spot after it (the page's ending, e.g. Migros' reflection): the last device is not pinned past its
+   * chapter and scrolls out with it instead of leaving sideways (handoff §4: nothing over the ending).
+   */
+  const lastSpot = items.reduce((last, item, i) => (item.kind === "spot" ? i : last), -1);
+  const trailingGap = (i: number) => i > lastSpot && items[i]?.kind === "gap";
 
   // --- the totem's height in the window while resting at a spot -------------------------------------------------
   const restTop = (i: number): number => {
     const spot = items[i] as SpotInput;
     const prev = items[i - 1];
     const next = items[i + 1];
-    const followUp = !next || (!slideGaps && next.kind === "gap");
+    const followUp = !next || (!slideGaps && next.kind === "gap") || trailingGap(i + 1);
     const followDown = !prev || (!slideGaps && prev.kind === "gap");
     const pinned = pinnedTop(spot);
     let y = spot.top;
@@ -158,7 +184,7 @@ export function place(input: ChoreographyInput): DevicePlacement {
       }
       return desktopWindow(b.sectionTop);
     }
-    if (slideGaps) {
+    if (slideGaps && !trailingGap(i + 1)) {
       return b.kind === "gap"
         ? desktopWindow(b.top, DESKTOP_TRAVEL.exitFrom, DESKTOP_TRAVEL.exitTo)
         : desktopWindow(b.sectionTop, DESKTOP_TRAVEL.enterFrom, DESKTOP_TRAVEL.enterTo);
@@ -193,7 +219,7 @@ export function place(input: ChoreographyInput): DevicePlacement {
       width: item.width,
       height: item.height,
       scale: 1,
-      angleDeg: angleFor(item.side, desktop),
+      angleDeg: angleFor(item.side, desktop, restAngles),
       opacity: 1,
       screen: screenAtRest(i),
       item: i,
@@ -218,6 +244,13 @@ export function place(input: ChoreographyInput): DevicePlacement {
   if (a.kind === "spot" && b.kind === "spot") {
     const sameSide = a.side === b.side;
     const screen = reducedMotion ? (b.headingY < vh / 2 ? b.screen : a.screen) : p < 0.5 ? a.screen : b.screen;
+    const fromAngle = angleFor(a.side, desktop, restAngles);
+    const toAngle = angleFor(b.side, desktop, restAngles);
+    // A full turn more, in the direction of travel (yaw increasing when travelling left).
+    const angleDeg =
+      spin && !sameSide && !reducedMotion
+        ? lerp(fromAngle, toAngle + 360 * Math.sign(toAngle - fromAngle), spinEase(p))
+        : lerp(fromAngle, toAngle, e);
     return {
       visible: true,
       phase: "travel",
@@ -228,7 +261,7 @@ export function place(input: ChoreographyInput): DevicePlacement {
       width: lerp(a.width, b.width, e),
       height: lerp(a.height, b.height, e),
       scale: sameSide || reducedMotion ? 1 : dipScale(e),
-      angleDeg: lerp(angleFor(a.side, desktop), angleFor(b.side, desktop), e),
+      angleDeg,
       opacity: 1,
       screen,
       item: p < 0.5 ? k : k + 1,
@@ -249,7 +282,7 @@ export function place(input: ChoreographyInput): DevicePlacement {
       width: a.width,
       height: a.height,
       scale: 1,
-      angleDeg: angleFor(a.side, desktop),
+      angleDeg: angleFor(a.side, desktop, restAngles),
       opacity: 1 - e,
       screen: a.screen,
       item: k,
@@ -269,7 +302,7 @@ export function place(input: ChoreographyInput): DevicePlacement {
       width: b.width,
       height: b.height,
       scale: 1,
-      angleDeg: angleFor(b.side, desktop),
+      angleDeg: angleFor(b.side, desktop, restAngles),
       opacity: e,
       screen: b.screen,
       item: k + 1,
