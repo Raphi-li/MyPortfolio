@@ -159,4 +159,13 @@ export const content: ProjectContent = {
     // Subtitles and transcript are generated – Raphi reviews them before publishing.
     generated: true,
   },
+  credits: [
+    {
+      text: {
+        de: "3D-Modell: Apple iPhone 18 Pro Max Burgundy 2026 von UnknownOrigin (Sketchfab Free Standard), verändert.",
+        en: "3D model: Apple iPhone 18 Pro Max Burgundy 2026 by UnknownOrigin (Sketchfab Free Standard), modified.",
+      },
+      href: "https://sketchfab.com/3d-models/apple-iphone-18-pro-max-burgundy-2026-604acc18b5d5455d820a16359b45b003",
+    },
+  ],
 };

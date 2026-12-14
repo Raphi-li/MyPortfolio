@@ -3,10 +3,10 @@
 import { CSSProperties, ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import { motion } from "motion/react";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check } from "lucide-react";
 import { translations } from "../../translations";
 import { useLanguage } from "../../context/LanguageContext";
-import type { Figure, Localized, TitledText } from "../../../content/projects";
+import type { Credit, Figure, Localized, TitledText } from "../../../content/projects";
 import { DEVICE_ATTR, DEVICE_DESKTOP_QUERY } from "../device/layout";
 
 export const ease = [0.22, 1, 0.36, 1] as const;
@@ -236,6 +236,40 @@ export function GapSection({
     >
       {children}
     </motion.section>
+  );
+}
+
+/**
+ * Credits under the ending's buttons (e.g. the CC BY credit of a 3D model): small, muted, a link each. The link is
+ * an inline block with 4 px above and below, so its target is at least 24 px tall (WCAG 2.5.8) while the line looks
+ * the same; `min-h-6` replaces the 44 px minimum the base styles give every link (theme.css), which an inline block
+ * would otherwise take on. The arrow marks the new tab, as on the other external links. Renders nothing without
+ * credits. Used by both device pages (DeviceStoryPage, DevicePage's ScrollStoryPage).
+ */
+export function CreditLines({ credits, lang, className }: { credits?: Credit[]; lang: keyof Localized; className?: string }) {
+  if (!credits?.length) return null;
+  const t = translations[lang].projectDetail;
+  return (
+    <div className={`mt-7 space-y-1${className ? ` ${className}` : ""}`}>
+      {credits.map((credit) => (
+        <p key={credit.text.en} className={`text-[0.8125rem] leading-[1.5] ${muted}`}>
+          {credit.href ? (
+            <a
+              href={credit.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${muted} inline-block min-h-6 py-1 underline underline-offset-2 decoration-current/40 hover:decoration-current hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] rounded-sm focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#0066cc] focus-visible:ring-offset-2`}
+            >
+              {credit.text[lang]}
+              <ArrowUpRight size={13} aria-hidden="true" className="ml-0.5 inline-block align-[-0.125em]" />
+              <span className="sr-only"> ({t.opensInNewTab})</span>
+            </a>
+          ) : (
+            credit.text[lang]
+          )}
+        </p>
+      ))}
+    </div>
   );
 }
 

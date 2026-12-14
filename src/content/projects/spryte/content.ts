@@ -68,4 +68,14 @@ export const content: ProjectContent = {
     { chapter: "result", screen: 3 },
     { chapter: "reflection", screen: 3 },
   ],
+
+  // Raphi's own model of the totem (the 3D device on this page).
+  credits: [
+    {
+      text: {
+        de: "3D-Modell: SPRYTE-Totem, von mir in Blender modelliert.",
+        en: "3D model: SPRYTE totem, modelled by me in Blender.",
+      },
+    },
+  ],
 };
