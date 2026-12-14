@@ -108,6 +108,8 @@ export const translations = {
       linkedIn: 'LinkedIn',
       instagram: 'Instagram',
       email: 'E-Mail',
+      // Credit line for the 3D character, end of the Contact section on the home page (sections/ContactSection.tsx).
+      characterCredit: '3D-Figur «Raphi-Mii»: von mir in Blender gestaltet, geriggt und animiert.',
       namePlaceholder: 'Ihr Name',
       emailPlaceholder: 'ihre@email.ch',
       messagePlaceholder: 'Ihre Nachricht...',
@@ -280,6 +282,8 @@ export const translations = {
       linkedIn: 'LinkedIn',
       instagram: 'Instagram',
       email: 'Email',
+      // Credit line for the 3D character, end of the Contact section on the home page (sections/ContactSection.tsx).
+      characterCredit: '3D character “Raphi-Mii”: designed, rigged and animated by me in Blender.',
       namePlaceholder: 'Your name',
       emailPlaceholder: 'your@email.com',
       messagePlaceholder: 'Your message...',

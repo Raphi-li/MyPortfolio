@@ -25,6 +25,7 @@ import {
   BackLink,
   Caption,
   ChapterTitle,
+  CreditLines,
   Eyebrow,
   Figures,
   GapSection,
@@ -305,19 +306,24 @@ function ScrollStoryPage({ project }: { project: Project }) {
                       {lang === "de" ? "Alle Projekte" : "All projects"}
                     </Link>
                   </div>
+                  <CreditLines credits={content.credits} lang={lang} />
                 </>,
               )}
 
             {/* Without a reflection the next steps close the page on their own */}
             {!content.reflection && (
-              <GapSection className="flex flex-col sm:flex-row items-center justify-center gap-3">
-                <Link to={`/projects/${next.meta.id}`} className={primaryButton}>
-                  {lang === "de" ? "Nächstes Projekt" : "Next project"}: {next.meta.title}
-                  <ArrowRight size={16} aria-hidden="true" />
-                </Link>
-                <Link to="/projects" className={secondaryButton}>
-                  {lang === "de" ? "Alle Projekte" : "All projects"}
-                </Link>
+              <GapSection>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                  <Link to={`/projects/${next.meta.id}`} className={primaryButton}>
+                    {lang === "de" ? "Nächstes Projekt" : "Next project"}: {next.meta.title}
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                  <Link to="/projects" className={secondaryButton}>
+                    {lang === "de" ? "Alle Projekte" : "All projects"}
+                  </Link>
+                </div>
+                {/* Below the buttons, centred like them */}
+                <CreditLines credits={content.credits} lang={lang} className="text-center" />
               </GapSection>
             )}
           </div>

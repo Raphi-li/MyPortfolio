@@ -1,7 +1,8 @@
 // Contact (Raphi's frame 70:495 / D7 / M7). From `lg` up: message window (466 × 620) on the left, the plain block
 // with name, links and university (362 px) on the right; the free space under the block belongs to the 3D character.
 // Below `lg`: block, 170 px of free space, message window. (The space was drawn for the character coming up beside
-// the block; since 2026-12-08 it stays at its resting place on phones, so the space is only a distance now.)
+// the block; since 2026-12-08 it stays at its resting place on phones, so the space is only a distance now – with the
+// credit line of the 3D character at its top.)
 // Outer spacing and heading style come from Section / SectionHeading.
 import { Instagram, Linkedin } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -56,7 +57,16 @@ export function ContactSection() {
           </dl>
         </div>
 
-        <div aria-hidden="true" className="h-[170px] lg:hidden" />
+        {/* Credit for the 3D character. Phones: at the top of the 170 px distance between block and message window,
+            which stays 170 px – nothing moves, and at the page end it lies far above the resting character and the
+            send button. From `lg` up: under the message window in the left column, left of the window centre and
+            so clear of the character at the Contact place and of the menu pill. Muted 13 px as the model credits of
+            the project pages (projectDetail). */}
+        <div className="h-[170px] lg:col-start-1 lg:row-start-2 lg:mt-8 lg:h-auto">
+          <p className="mx-auto max-w-[362px] text-center text-[0.8125rem] leading-[1.5] text-[#5e5e63] dark:text-[#b8b8b8] lg:mx-0 lg:max-w-[466px] lg:text-left">
+            {t.contact.characterCredit}
+          </p>
+        </div>
 
         <MessageWindow className="mx-auto w-full max-w-[466px] lg:col-start-1 lg:row-start-1 lg:mx-0" />
       </div>
